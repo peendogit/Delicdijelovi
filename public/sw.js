@@ -1,6 +1,6 @@
 // Service worker: aplikacija se može instalirati i otvara se i bez interneta (zadnja verzija ekrana).
 // Kod (HTML/JS/CSS) se uvijek prvo traži sa servera — ažuriranja stižu odmah; keš je samo rezerva.
-const CACHE = 'delic-v3';
+const CACHE = 'delic-v4';
 const SHELL = ['/', '/index.html', '/app.css', '/js/app.js', '/js/lib.js', '/noimg.svg', '/favicon.svg', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png',
   ...['dashboard', 'parts', 'vehicles', 'rims', 'whs', 'req', 'users', 'admin', 'analytics', 'pricing', 'bulk', 'calc', 'demand', 'sales', 'share'].map(m => `/js/modules/${m}.js`)];
@@ -34,9 +34,29 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match('/noimg.svg')));
     return;
   }
-  // Kod aplikacije: mreža prvo, keš kao rezerva
-  e.respondWith(fetch(req).then(res => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-    return res;
-  }).catch(async () => (await caches.match(req)) || (req.mode === 'navigate' ? caches.match('/index.html') : Response.error())));
+  // Stranica (index.html): mreža prvo (mala je), keš kad nema interneta
+  if (req.mode === 'navigate') {
+    e.respondWith(fetch(req).then(res => { if (res.ok) { const c = res.clone(); caches.open(CACHE).then(x => x.put('/index.html', c)); } return res; })
+      .catch(async () => (await caches.match('/index.html')) || Response.error()));
+    return;
+  }
+  // JS/CSS/ikone: odmah iz keša (brzo otvaranje), a u pozadini provjeri ima li novije verzije
+  e.respondWith(caches.open(CACHE).then(async c => {
+    const hit = await c.match(req);
+    const net = fetch(req, { cache: 'no-cache' }).then(async res => {
+      if (res.ok) {
+        if (hit && hit.headers.get('last-modified') !== res.headers.get('last-modified')) notifyUpdate();
+        await c.put(req, res.clone());
+      }
+      return res;
+    }).catch(() => hit || Response.error());
+    if (hit) { e.waitUntil(net); return hit; }
+    return net;
+  }));
 });
+
+let notified = false;
+function notifyUpdate() {
+  if (notified) return; notified = true;
+  self.clients.matchAll().then(cs => cs.forEach(c => c.postMessage({ type: 'update' })));
+}

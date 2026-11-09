@@ -77,8 +77,14 @@ function serveStatic(req, res, urlPath) {
   fs.createReadStream(file).pipe(res);
 }
 
+const SLOW_MS = Number(process.env.SLOW_MS || 700);
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  const t0 = process.hrtime.bigint();
+  res.on('finish', () => {
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    if (ms >= SLOW_MS && !url.pathname.startsWith('/img/')) console.log(`[SPORO] ${new Date().toISOString().slice(0, 19)} ${req.method} ${url.pathname}${url.search.slice(0, 80)} ${Math.round(ms)} ms`);
+  });
   try {
     if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/img/') && !url.pathname.startsWith('/p/') && !url.pathname.startsWith('/shop-api/')) return serveStatic(req, res, url.pathname);
     const match = routes.match(req.method, url.pathname);

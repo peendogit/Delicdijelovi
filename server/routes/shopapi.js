@@ -43,14 +43,25 @@ const L = {
 const nowSec = () => Math.floor(Date.now() / 1000);
 const SEL = `SELECT p.*, m.num, t.title type_title, g.title group_title, mk.name make_name, mo.name mo_name, mo.generation_name, mo.restyling, mo.restyling_second, mo.date_from, mo.date_to,
   (SELECT coalesce(sum(r.qty),0) FROM app_shop_reservations r WHERE r.part_id=p.id AND r.expires_at > ?) reserved
-  FROM spare_part p JOIN app_shop_id m ON m.part_id=p.id LEFT JOIN spare_part_type t ON t.id=p.type_id LEFT JOIN spare_part_group g ON g.id=t.group_id
+  FROM app_shop_id m CROSS JOIN spare_part p ON p.id=m.part_id LEFT JOIN spare_part_type t ON t.id=p.type_id LEFT JOIN spare_part_group g ON g.id=t.group_id
   LEFT JOIN car_make mk ON mk.id=p.make_id LEFT JOIN car_model mo ON mo.id=p.model_id`;
 const yy = d => (d ? String(d).slice(2, 4) : '');
-function shape(p) {
+// slike za više dijelova odjednom (umjesto upita po dijelu)
+function imagesFor(ids) {
+  const m = new Map();
+  for (let i = 0; i < ids.length; i += 400) {
+    const chunk = ids.slice(i, i + 400);
+    for (const a of all(`SELECT object_id, id FROM lib_attachment WHERE object_id IN (${chunk.map(() => '?').join(',')}) AND active=1 ORDER BY main_picture DESC, created_date`, ...chunk)) {
+      const l = m.get(a.object_id) || []; if (l.length < 8) l.push(a.id + '.jpg'); m.set(a.object_id, l);
+    }
+  }
+  return m;
+}
+function shape(p, imgMap) {
   const inStock = p.active === 1 && p.status === 'UNSOLD';
   const available = inStock && !(p.reserved > 0);
   const model = p.mo_name ? [p.mo_name, p.generation_name].filter(Boolean).join(' ') : null;
-  const images = all("SELECT id FROM lib_attachment WHERE object_id=? AND active=1 ORDER BY main_picture DESC, created_date LIMIT 8", p.id).map(a => a.id + '.jpg');
+  const images = imgMap ? (imgMap.get(p.id) || []) : all("SELECT id FROM lib_attachment WHERE object_id=? AND active=1 ORDER BY main_picture DESC, created_date LIMIT 8", p.id).map(a => a.id + '.jpg');
   return {
     id: p.num, available, qty: available ? 1 : 0,
     internal: p.internal_code, type: p.type_title ? String(p.type_title).trim() : null, group: p.group_title || null,
@@ -84,7 +95,8 @@ app.get('/shop-api/parts', ctx => {
   const after = Math.max(0, parseInt(ctx.query.after, 10) || 0);
   const limit = Math.min(1000, Math.max(1, parseInt(ctx.query.limit, 10) || 500));
   const rows = all(`${SEL} WHERE m.num > ? AND p.active=1 AND p.status='UNSOLD' ORDER BY m.num LIMIT ?`, nowSec(), after, limit);
-  return { items: rows.map(shape).filter(p => p.available), next: rows.length === limit ? rows[rows.length - 1].num : null };
+  const imgs = imagesFor(rows.map(r => r.id));
+  return { items: rows.map(r => shape(r, imgs)).filter(p => p.available), next: rows.length === limit ? rows[rows.length - 1].num : null };
 }, P);
 
 app.get('/shop-api/parts/:id', ctx => {

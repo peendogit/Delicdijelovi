@@ -11,7 +11,7 @@ app.get('/api/dashboard', ctx => {
   const u = ctx.user; const out = { widgets: [] };
   if (can(u, 'ROLE_SP_R', 'ROLE_SP')) {
     out.widgets.push({ key: 'last_parts', title: 'Zadnji uneseni dijelovi', rows: all(`SELECT p.id, p.internal_code, p.title, p.price, p.created_date d, cu.full_name user_name, ${IMG}
-      FROM spare_part p LEFT JOIN core_user cu ON cu.id=p.created_by_id WHERE p.active=1 ORDER BY p.created_date DESC LIMIT 10`) });
+      FROM spare_part p LEFT JOIN core_user cu ON cu.id=p.created_by_id WHERE +p.active=1 ORDER BY p.created_date DESC LIMIT 10`) });
     out.widgets.push({ key: 'last_sold', title: 'Zadnji prodati dijelovi', rows: all(`SELECT p.id, p.internal_code, p.title, h.the_price price, h.created_date d, cu.full_name user_name, ${IMG}
       FROM spare_part_sale_history h JOIN spare_part p ON p.id=h.part_id LEFT JOIN core_user cu ON cu.id=h.created_by_id WHERE h.status='SOLD' ORDER BY h.created_date DESC LIMIT 10`) });
     out.widgets.push({ key: 'last_returned', title: 'Zadnji vraćeni dijelovi', rows: all(`SELECT p.id, p.internal_code, p.title, h.the_price price, h.created_date d, cu.full_name user_name, ${IMG}

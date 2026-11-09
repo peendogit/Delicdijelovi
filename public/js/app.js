@@ -149,7 +149,14 @@ window.addEventListener('hashchange', () => render());
 // ---------- Instalacija na telefon (PWA) ----------
 let installEvt = null;
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // nova verzija programa je stigla u pozadini → ponudi osvježavanje
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data?.type !== 'update' || document.getElementById('upd')) return;
+    document.body.append(h('div.toast.show', { id: 'upd', style: { cursor: 'pointer' }, onclick: () => location.reload() }, '🔄 Nova verzija programa — dodirnite za osvježavanje'));
+  });
+}
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (shell) renderNav(); });
 window.addEventListener('appinstalled', () => { installEvt = null; toast('Aplikacija je instalirana'); if (shell) renderNav(); });
 window.addEventListener('offline', () => toast('Nema interneta', 'err'));
