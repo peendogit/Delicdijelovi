@@ -77,6 +77,9 @@ function loginView() {
   const u = input('username', '', { placeholder: 'Korisničko ime / email', autocapitalize: 'none' });
   const p = input('password', '', { type: 'password', placeholder: 'Lozinka' });
   const err = h('div.muted', { style: { color: 'var(--red)', minHeight: '20px' } });
+  const quick = h('div');
+  GET('/api/auth/quick').then(r => { if (r.enabled) quick.append(h('button', { type: 'button', style: { width: '100%', justifyContent: 'center' },
+    onclick: async () => { try { await POST('/api/auth/quick'); await boot(); go('/'); render(); } catch (x) { err.textContent = x.message; } } }, 'Admin')); }).catch(() => {});
   const submit = async e => {
     e.preventDefault(); err.textContent = '';
     try { await POST('/api/auth/login', { username: u.value, password: p.value }); await boot(); go('/'); }
@@ -84,7 +87,7 @@ function loginView() {
   };
   clear(app, h('div.login', h('form.card', { onsubmit: submit },
     h('div.brand', h('b', 'Delić'), h('div.muted', { style: { marginTop: '6px' } }, 'Prijava u program za otpad')),
-    h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } }, u, p, err, h('button.primary', { type: 'submit' }, 'Prijava')))));
+    h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } }, u, p, err, h('button.primary', { type: 'submit', style: { justifyContent: 'center' } }, 'Prijava'), quick))));
   setTimeout(() => u.focus(), 50);
 }
 

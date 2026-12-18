@@ -1,4 +1,5 @@
-import { h, route, GET, img, fmtDT, fmtMoney, go, reqBadge, can, badge } from '../lib.js';
+import { h, route, GET, img, fmtDT, fmtMoney, go, reqBadge, can, badge, lookups, models, combo, input, select, field, qs, E, toast } from '../lib.js';
+import { typeItems, makeItems, modelItems } from './parts.js';
 
 route('/', async () => {
   const [d, dem] = await Promise.all([GET('/api/dashboard'), can('ROLE_SP_R', 'ROLE_SP', 'ROLE_REQ_C') ? GET('/api/demand?status=AVAILABLE').catch(() => null) : null]);
@@ -22,11 +23,55 @@ route('/', async () => {
         h('div.bd', h('div.t', r.title), h('div.s', h('span.code', r.internal_code), r.user_name ? h('span', r.user_name) : null, h('span', fmtDT(r.d)))),
         h('div.rt', r.price ? h('span.price', fmtMoney(r.price)) : null))) : h('div.empty', 'Prazno')));
   });
+  // Pretraga kao na webshopu: kataloški broj, tip dijela, model, interna šifra + detaljna pretraga
+  const L = await lookups();
+  const catI = input('catalog', '', { placeholder: 'npr. 5G1941005A', 'aria-label': 'Kataloški broj' });
+  const typeC = combo('type_id', '', typeItems(L), { placeholder: 'npr. far, alternator' });
+  const makeC = combo('make_id', '', makeItems(L), { placeholder: 'Marka' });
+  const modelC = combo('model_id', '', [], { placeholder: 'Model' });
+  makeC.addEventListener('change', async () => modelC.setItems(makeC.value ? modelItems(await models(makeC.value)) : []));
+  const codeI = input('code', '', { placeholder: 'npr. 9N32', 'aria-label': 'Interna šifra', style: { textTransform: 'uppercase' } });
+  const det = {
+    side: select('side', '', E.side, { placeholder: 'Sve' }), fuel_type: select('fuel_type', '', E.fuel, { placeholder: 'Sve' }),
+    gearbox_type: select('gearbox_type', '', E.gearbox, { placeholder: 'Sve' }), drive_train: select('drive_train', '', E.drive, { placeholder: 'Sve' }),
+    vehicle_type: select('vehicle_type', '', E.body, { placeholder: 'Sve' }), year: input('year', '', { type: 'number', inputmode: 'numeric', placeholder: 'npr. 2010' }),
+    status: select('status', 'UNSOLD', { UNSOLD: 'Na stanju', SOLD: 'Prodati', ALL: 'Svi' }, { empty: false }),
+  };
+  const search = async e => {
+    e?.preventDefault();
+    const code = codeI.value.trim().toUpperCase();
+    if (code) {
+      const r = await GET('/api/search?q=' + encodeURIComponent(code)).catch(() => []);
+      const hit = r.find(x => x.kind === 'part') || r.find(x => x.kind === 'rims') || r.find(x => x.kind === 'tire');
+      if (hit) return go({ part: '/dijelovi/', rims: '/felne/', tire: '/gume/' }[hit.kind] + hit.id);
+      return toast('Šifra ' + code + ' ne postoji', 'err');
+    }
+    const q = { catalog: catI.value.trim(), type_id: typeC.value, make_id: makeC.value, model_id: modelC.value };
+    for (const [k, el] of Object.entries(det)) q[k] = el.value;
+    if (q.status === 'UNSOLD') delete q.status;
+    go('/dijelovi?' + qs(q));
+  };
+  const reset = () => { catI.value = ''; codeI.value = ''; typeC.value = ''; makeC.value = ''; modelC.setItems([]); for (const el of Object.values(det)) el.value = el.name === 'status' ? 'UNSOLD' : ''; };
+  const form = h('form.card.hsearch', { onsubmit: search },
+    h('div.hs-top', h('h1', 'Katalog dijelova'), h('div.muted', h('b', c.parts.toLocaleString('bs-BA')), ' dijelova na stanju')),
+    h('div.hs-grid', field('Kataloški broj', catI), field('Tip dijela', typeC), h('label.field', h('span', 'Model'), h('div.hs-mm', makeC, modelC)), field('Interna šifra', codeI)),
+    h('details.hs-more', h('summary', 'Detaljna pretraga'),
+      h('div.hs-grid', field('Strana', det.side), field('Gorivo', det.fuel_type), field('Mjenjač', det.gearbox_type), field('Pogon', det.drive_train),
+        field('Karoserija', det.vehicle_type), field('Godište', det.year), field('Status', det.status))),
+    h('div.row', { style: { marginTop: '14px' } }, h('button.primary', { type: 'submit' }, 'Traži'), h('button', { type: 'button', onclick: reset }, 'Poništi sve')));
+  for (const el of [catI, codeI]) el.addEventListener('keydown', e => { if (e.key === 'Enter') search(e); });
+
+  // Vozila za dijelove (traka kao na webshopu)
+  const vBox = h('div.vstrip');
+  GET('/api/vehicles?limit=15').then(d => d.rows.forEach(v => vBox.append(h('a.vcard', { href: '#/vozila/' + v.id },
+    h('img', { src: img(v.image_id), loading: 'lazy', alt: '' }),
+    h('div.vc-b', h('b', v.model_label), h('span.muted', [v.model_year, E.fuel[v.fuel_type], v.cylinder_capacity, v.power ? v.power + ' kW' : ''].filter(Boolean).join(' · ')),
+      h('span.vc-s', `${v.parts_unsold || 0} dijelova na stanju`)))))).catch(() => {});
+
   return h('div',
-    h('div.head', h('h1', 'Početna')),
-    h('div.stats', stat(c.parts, 'Dijelova na stanju', '/dijelovi'), stat(c.req, 'Aktivnih naloga', '/nalozi'), stat(c.vehicles, 'Vozila', '/vozila'), stat(c.rims, 'Felni na stanju', '/felne')),
-    quick,
-    dem && dem.rows.length ? h('div.card', { style: { borderLeft: '5px solid var(--ok)', cursor: 'pointer' }, onclick: () => go('/trazeno?status=AVAILABLE') },
-      h('b', { style: { color: 'var(--ok)', fontSize: '15px' } }, `Kupci su tražili, a sada imamo: ${dem.rows.length}`), h('div.muted', 'Dodirnite da vidite koga treba nazvati')) : null,
+    form,
+    dem && dem.rows.length ? h('div.card.note', { style: { cursor: 'pointer' }, onclick: () => go('/trazeno?status=AVAILABLE') },
+      h('span', h('b', `Kupci su tražili, a sada imamo: ${dem.rows.length}.`), ' Dodirnite da vidite koga treba nazvati.')) : null,
+    can('ROLE_VEH_R', 'ROLE_VEH') ? h('section.hsec', h('div.hsec-h', h('h2', 'Vozila za dijelove'), h('a.chip', { href: '#/vozila' }, 'Sva vozila')), vBox) : null,
     h('div.grid2', w));
 });

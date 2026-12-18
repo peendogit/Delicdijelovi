@@ -118,6 +118,13 @@ export function partDetail(id) {
     FROM req r LEFT JOIN core_user u ON u.id=r.created_by_id LEFT JOIN core_user ru ON ru.id=r.realization_by_id WHERE r.part_id=? AND r.active=1 ORDER BY r.created_date DESC`, id);
   p.children = all(`SELECT c.id, c.internal_code, c.title, c.status, c.parent_detached, c.price FROM spare_part c WHERE c.parent_id=? AND c.active=1`, id);
   p.parent = p.parent_id ? get('SELECT id, internal_code, title, status FROM spare_part WHERE id=?', p.parent_id) : null;
+  // podaci o autu kojih nema na dijelu uzimaju se sa vozila-donora
+  if (p.vehicle_id) {
+    const v = get('SELECT * FROM vehicle WHERE id=?', p.vehicle_id);
+    if (v) for (const [k, vk] of [['model_year', 'model_year'], ['fuel_type', 'fuel_type'], ['cylinder_capacity', 'cylinder_capacity'], ['power', 'power'], ['engine_code', 'engine_code'],
+      ['engine_number', 'engine_number'], ['gearbox_type', 'gearbox_type'], ['gearbox_speed', 'gearbox_speed'], ['gearbox_code', 'gearbox_code'], ['drive_train', 'drive_train'],
+      ['vehicle_type', 'the_type'], ['color', 'color'], ['mileage', 'mileage'], ['chassis_number', 'chassis_number']]) if ((p[k] == null || p[k] === '') && v[vk] != null && v[vk] !== '') p[k] = v[vk];
+  }
   p.quotes = partQuotes(id);
   p.planned_price = plannedPrice(p.vehicle_id, p.type_id);
   p.type_children = all('SELECT t.id, t.title FROM spare_part_type_children c JOIN spare_part_type t ON t.id=c.child_id WHERE c.type_id=? AND t.active=1', p.type_id);

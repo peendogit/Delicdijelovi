@@ -15,7 +15,20 @@ app.post('/api/auth/login', ctx => {
   try { id = login(ctx.body.username, ctx.body.password); }
   catch (e) { if (e.status === 401) { f.push(Date.now()); fails.set(ip, f); } throw e; }
   fails.delete(ip);
-  ctx.headers = { 'Set-Cookie': cookie(signToken(id), 30 * 86400) };
+  ctx.headers = { 'Set-Cookie': cookie(signToken(id), 365 * 86400) };
+  return { ok: true };
+}, { public: true });
+
+// Brza prijava jednim dugmetom „Admin” — SAMO dok se testira. Uključuje se u .env: QUICK_ADMIN=korisničko-ime
+// (prazno ili obrisano = isključeno). Dok je uključeno, svako ko otvori adresu programa može ući kao taj korisnik.
+const quickUser = () => (process.env.QUICK_ADMIN || '').trim();
+app.get('/api/auth/quick', () => ({ enabled: !!quickUser() }), { public: true });
+app.post('/api/auth/quick', ctx => {
+  const name = quickUser();
+  if (!name) throw new HttpError(403, 'Brza prijava je isključena');
+  const u = get('SELECT id FROM core_user WHERE lower(username)=lower(?) AND active=1', name);
+  if (!u) throw bad('Korisnik ' + name + ' ne postoji');
+  ctx.headers = { 'Set-Cookie': cookie(signToken(u.id), 365 * 86400) };
   return { ok: true };
 }, { public: true });
 

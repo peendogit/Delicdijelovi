@@ -300,3 +300,33 @@ details.more[open] > summary::after { content: '−'; }
   .art-head .price { font-size: 22px; }
 }
 .qform button { justify-content: center; }
+/* Artikal: slika lijevo ide za tobom dok skrolaš (kao u SPM), podaci desno */
+.art-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.art-gal { position: sticky; top: 80px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
+.art-info { min-width: 0; }
+@media (max-width: 860px) { .art-body { grid-template-columns: 1fr; } .art-gal { position: static; } }
+.qbox { padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.qlabel { font-weight: 600; font-size: 14.5px; margin-bottom: 8px; }
+.qbox .qform { margin-bottom: 6px; }
+.qbox .quote { border-top: 0; padding: 4px 0; }
+.qbox .quotes + * , .qbox > div:last-child > .muted { font-size: 13px; }
+/* Početna: pretraga kao na webshopu */
+.hsearch { padding: 22px; }
+.hs-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.hs-top b { color: var(--ink); font-size: 16px; }
+.hs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.hs-mm { display: grid; grid-template-columns: 1fr 1.3fr; gap: 6px; }
+.hs-more { margin-top: 14px; border: 1px solid var(--line); border-radius: var(--rs); padding: 10px 14px; }
+.hs-more > summary { cursor: pointer; font-weight: 600; color: var(--ink); font-size: 14.5px; }
+.hs-more[open] > summary { margin-bottom: 12px; }
+@media (max-width: 900px) { .hs-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .hs-grid { grid-template-columns: 1fr; } .hsearch { padding: 16px; } }
+.hsec { margin: 6px 0 16px; }
+.hsec-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.hsec-h h2 { margin: 0; font-size: 18px; }
+.vstrip { display: grid; grid-auto-flow: column; grid-auto-columns: 210px; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+.vcard { background: #fff; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; color: var(--ink); text-decoration: none !important; scroll-snap-align: start; }
+.vcard:hover { border-color: #c9ced3; }
+.vcard img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: var(--soft); display: block; }
+.vc-b { padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.vc-b b { font-size: 15px; } .vc-s { font-size: 13px; color: var(--ok); font-weight: 500; }
