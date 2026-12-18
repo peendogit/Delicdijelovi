@@ -32,6 +32,19 @@ app.get('/api/dashboard', ctx => {
       out.widgets.push({ key: 'asset', asset_id: a.id, title: 'Na lokaciji ' + assetLabel(a.id), count: n, rows });
     }
   }
+  // Danas (od ponoći)
+  const day = "date('now','localtime')";
+  const sold = get(`SELECT count(*) n, coalesce(sum(the_price),0) s FROM spare_part_sale_history WHERE status='SOLD' AND created_date >= ${day}`);
+  const soldY = get(`SELECT coalesce(sum(the_price),0) s FROM spare_part_sale_history WHERE status='SOLD' AND created_date >= date('now','localtime','-1 day') AND created_date < ${day}`);
+  out.today = {
+    sold_n: sold.n, sold_sum: sold.s, sold_yesterday: soldY.s,
+    entered: get(`SELECT count(*) n FROM spare_part WHERE active=1 AND created_date >= ${day}`).n,
+    returned: get(`SELECT count(*) n FROM spare_part_sale_history WHERE status='UNSOLD' AND created_date >= ${day}`).n,
+    req_new: get("SELECT count(*) n FROM req WHERE active=1 AND status='NEW'").n,
+    req_urgent: get("SELECT count(*) n FROM req WHERE active=1 AND status IN ('NEW','PREPARED') AND urgent=1").n,
+    quotes: get(`SELECT count(*) n FROM app_part_quote WHERE created_date >= ${day}`).n,
+    no_price: get("SELECT count(*) n FROM spare_part WHERE active=1 AND status='UNSOLD' AND (price IS NULL OR price=0)").n,
+  };
   out.counts = {
     parts: get("SELECT count(*) n FROM spare_part WHERE active=1 AND status='UNSOLD'").n,
     vehicles: get('SELECT count(*) n FROM vehicle WHERE active=1').n,

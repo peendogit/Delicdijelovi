@@ -49,29 +49,32 @@ const ic = k => h('span', { html: IC[k] || '' });
 
 
 const NAV = [
-  ['/', '🏠', 'Početna', () => true],
-  ['/dijelovi', '🔧', 'Dijelovi', () => can('ROLE_SP_R', 'ROLE_SP')],
-  ['/trazeno', '📝', 'Tražili, nismo imali', () => can('ROLE_SP_R', 'ROLE_SP', 'ROLE_REQ_C')],
-  ['/lista', '🔎', 'Pretraga liste', () => can('ROLE_SP_R', 'ROLE_SP')],
-  ['/cijene', '💡', 'Prijedlozi cijena', () => can('ROLE_SP_U')],
-  ['/prodaja', '🧾', 'Prodaja / otpremnice', () => can('ROLE_SP_SALE', 'ROLE_SP_R')],
-  ['/posiljke', '🚚', 'Pošiljke i pouzeće', () => can('ROLE_SP_SALE', 'ROLE_WHS_CLERK')],
-  ['/kupci', '👤', 'Kupci', () => can('ROLE_SP_SALE', 'ROLE_SP_R')],
-  ['/nalozi', '📋', 'Nalozi', () => can('ROLE_REQ', 'ROLE_REQ_R', 'ROLE_REQ_C', 'ROLE_REQ_ST', 'ROLE_WHS_CLERK')],
-  ['/vozila', '🚗', 'Vozila (donori)', () => can('ROLE_VEH_R', 'ROLE_VEH')],
-  ['/kalkulator', '🧮', 'Kalkulator otkupa', () => can('ROLE_ANL', 'ROLE_VEH_C', 'ROLE_VEH_U')],
-  ['/felne', '⚙️', 'Felne', () => can('ROLE_RIMS_R', 'ROLE_RIMS')],
+  ['/', '', 'Početna', () => true],
+  ['/dijelovi', '', 'Dijelovi', () => can('ROLE_SP_R', 'ROLE_SP')],
+  ['/vozila', '', 'Vozila', () => can('ROLE_VEH_R', 'ROLE_VEH')],
+  ['/felne', '', 'Felne', () => can('ROLE_RIMS_R', 'ROLE_RIMS')],
   ['/gume', '', 'Gume', () => can('ROLE_RIMS_R', 'ROLE_RIMS')],
-  ['/magacin', '🏬', 'Magacin', () => can('ROLE_WHS_R', 'ROLE_WHS', 'ROLE_WHS_CLERK', 'ROLE_SP_LOC_U')],
-  ['/premjestanje', '📦', 'Premještanje', () => can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK')],
-  ['/inventura', '✅', 'Inventura', () => can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK', 'ROLE_WHS_R')],
-  ['/analitika', '📊', 'Analitika', () => can('ROLE_ANL')],
-  ['sep'],
-  ['/korisnici', '👥', 'Korisnici', () => can('ROLE_USR_R', 'ROLE_USR')],
-  ['/admin', '🛠', 'Administracija', () => can('ROLE_SP_ADM', 'ROLE_VEH_ADM', 'ROLE_RIMS_U', 'ROLE_WHS_U', 'ROLE_SUPERADMIN')],
-  ['/profil', '👤', 'Moj profil', () => true],
+  ['sec', 'Prodaja'],
+  ['/nalozi', '', 'Nalozi', () => can('ROLE_REQ', 'ROLE_REQ_R', 'ROLE_REQ_C', 'ROLE_REQ_ST', 'ROLE_WHS_CLERK')],
+  ['/prodaja', '', 'Otpremnice', () => can('ROLE_SP_SALE', 'ROLE_SP_R')],
+  ['/posiljke', '', 'Pošiljke i pouzeće', () => can('ROLE_SP_SALE', 'ROLE_WHS_CLERK')],
+  ['/kupci', '', 'Kupci', () => can('ROLE_SP_SALE', 'ROLE_SP_R')],
+  ['/trazeno', '', 'Tražili, nismo imali', () => can('ROLE_SP_R', 'ROLE_SP', 'ROLE_REQ_C')],
+  ['sec', 'Magacin'],
+  ['/magacin', '', 'Lokacije', () => can('ROLE_WHS_R', 'ROLE_WHS', 'ROLE_WHS_CLERK', 'ROLE_SP_LOC_U')],
+  ['/premjestanje', '', 'Premještanje', () => can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK')],
+  ['/inventura', '', 'Inventura', () => can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK', 'ROLE_WHS_R')],
+  ['sec', 'Alati'],
+  ['/lista', '', 'Pretraga liste brojeva', () => can('ROLE_SP_R', 'ROLE_SP')],
+  ['/cijene', '', 'Prijedlozi cijena', () => can('ROLE_SP_U')],
+  ['/kalkulator', '', 'Kalkulator otkupa', () => can('ROLE_ANL', 'ROLE_VEH_C', 'ROLE_VEH_U')],
+  ['/analitika', '', 'Analitika', () => can('ROLE_ANL')],
+  ['sec', 'Podešavanja'],
+  ['/korisnici', '', 'Korisnici', () => can('ROLE_USR_R', 'ROLE_USR')],
+  ['/admin', '', 'Administracija', () => can('ROLE_SP_ADM', 'ROLE_VEH_ADM', 'ROLE_RIMS_U', 'ROLE_WHS_U', 'ROLE_SUPERADMIN')],
+  ['/profil', '', 'Moj profil', () => true],
 ];
-const BNAV = ['/', '/dijelovi', '/nalozi', '/magacin'];
+const BNAV = ['/', '/dijelovi', '/vozila', '/nalozi'];
 
 function loginView() {
   const u = input('username', '', { placeholder: 'Korisničko ime / email', autocapitalize: 'none' });
@@ -128,10 +131,20 @@ function buildShell() {
   shell = { side, bnav, main };
   renderNav();
 }
+// Prečice na tastaturi: / pretraga, n novi dio, v novo vozilo, Esc zatvara meni
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !shell) return;
+  const t = e.target; if (t.closest && t.closest('input, textarea, select, [contenteditable]')) return;
+  if (document.querySelector('.modal-bg')) return;
+  if (e.key === '/') { e.preventDefault(); document.querySelector('.top .srch input')?.focus(); }
+  else if (e.key === 'n' && can('ROLE_SP_C')) go('/dijelovi/novi');
+  else if (e.key === 'v' && can('ROLE_VEH_C')) go('/vozila/novo');
+  else if (e.key === 'Escape') shell.side.classList.remove('open');
+});
 function renderNav() {
   const path = '/' + ((location.hash.slice(2) || '').split(/[/?]/)[0] || '');
-  const items = NAV.filter(n => n[0] === 'sep' || n[3]());
-  clear(shell.side, items.map(n => n[0] === 'sep' ? h('div.sep') : h('a' + (n[0] === path ? '.act' : ''), { href: '#' + n[0] }, ic(n[0]), n[2])),
+  const items = NAV.filter((n, i) => n[0] === 'sec' ? NAV.slice(i + 1).findIndex(x => x[0] === 'sec') !== 0 && NAV.slice(i + 1).some((x, j, arr) => x[0] !== 'sec' && arr.slice(0, j).every(y => y[0] !== 'sec') && x[3]()) : n[3]());
+  clear(shell.side, items.map(n => n[0] === 'sec' ? h('div.navsec', n[1]) : h('a' + (n[0] === path ? '.act' : ''), { href: '#' + n[0] }, ic(n[0]), n[2])),
     !isStandalone() ? h('a', { href: '#', onclick: e => { e.preventDefault(); installApp(); } }, ic('install'), 'Instaliraj aplikaciju') : null,
     h('div.sep'), h('a', { href: '#', onclick: async e => { e.preventDefault(); await POST('/api/auth/logout'); state.user = null; loginView(); } }, ic('logout'), 'Odjava'));
   clear(shell.bnav, BNAV.map(p => NAV.find(n => n[0] === p)).filter(n => n && n[3]()).map(n => h('a' + (n[0] === path ? '.act' : ''), { href: '#' + n[0] }, ic(n[0]), n[2].split(' ')[0])),

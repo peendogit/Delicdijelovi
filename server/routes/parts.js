@@ -87,6 +87,7 @@ app.get('/api/parts', ctx => {
   const rows = all(`SELECT p.id, p.internal_code, p.title, p.catalog_number, p.catalog_number_damaged, p.price, p.currency_id, p.status, p.side, p.location_id,
       p.created_date, p.model_year, p.engine_code, p.damaged, p.part_set, p.external_olx_id, p.note, p.parent_id,
       l.code_extended location_code, v.internal_code vehicle_code,
+      (SELECT q.amount FROM app_part_quote q WHERE q.part_id=p.id ORDER BY q.created_date DESC LIMIT 1) quote_amount,
       (SELECT a.id FROM lib_attachment a WHERE a.object_id=p.id AND a.active=1 ORDER BY a.main_picture DESC, a.created_date LIMIT 1) image_id
     FROM spare_part p LEFT JOIN whs_ast l ON l.id=p.location_id LEFT JOIN vehicle v ON v.id=p.vehicle_id
     WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`, ...params, limit, offset);

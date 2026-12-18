@@ -145,7 +145,7 @@ async function tabPotraznja(q, box) {
     clear(drill, loading()); drill.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const m = await GET('/api/analytics/demand/model/' + id + '?' + qs({ months }));
     clear(drill, h('div.card', { style: { borderLeft: '5px solid var(--or)' } },
-      h('div.row', h('h2.grow', { style: { margin: 0 } }, '🚗 ' + m.model), h('button.sm', { onclick: () => { q.model = ''; setQuery(q); clear(drill); } }, 'Zatvori')),
+      h('div.row', h('h2.grow', { style: { margin: 0 } }, 'vozilo ' + m.model), h('button.sm', { onclick: () => { q.model = ''; setQuery(q); clear(drill); } }, 'Zatvori')),
       h('div.stats', { style: { marginTop: '10px' } }, st(fmtNum(m.totals.sold), `Prodatih dijelova (${months} mj.)`), st(fmtMoney(m.totals.revenue), 'Promet'), st(fmtNum(m.totals.stock), 'Dijelova na stanju'),
         st(fmtNum(m.donors.length), 'Donora ovog modela', m.donors[0] ? h('div.muted', 'zadnji ' + fmtDate(m.donors[0].created_date)) : null)),
       h('p.muted', 'Koji dijelovi se za ovaj model traže. Crveno NEMA = prodaje se, a trenutno nema na stanju.'),

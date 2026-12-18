@@ -154,7 +154,7 @@ route('/premjestanje', async (params, query) => {
     h('div.head', h('h1', 'Premještanje dijelova')),
     h('div.card', h('p.muted', '1) Unesite lokaciju (policu/kutiju/paletu). 2) Unosite šifre dijelova jednu po jednu i pritisnite Enter — svaki dio se odmah premješta. Felne (F123) i kutije/palete (K12, PL3) takođe rade.'),
       field('Lokacija', withScan(locI, checkLoc)), locInfo, field('Šifra', withScan(codeI, move)), h('button.primary', { onclick: move, style: { width: '100%', marginTop: '8px' } }, 'Premjesti')),
-    h('div.card.p0', h('div', { style: { padding: '12px 14px 4px' } }, counter), log));
+    h('div.card.p0.movelog', h('div', { style: { padding: '12px 14px 4px' } }, counter), log));
 });
 
 // ---------- Inventura police/kutije: skeniraj sve što fizički jeste na lokaciji ----------

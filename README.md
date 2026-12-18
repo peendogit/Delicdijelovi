@@ -17,6 +17,9 @@ Na Node.js 22.13+ ne treba nikakav paket. Na Node.js 20 pokreni jednom `npm inst
 | **Vozila (donori)** | unos/izmjena, slike, YouTube, felne na vozilu, svi dijelovi sa vozila, zarada po vozilu, prodaja cijelog vozila |
 | **Gume** | unos kao u starom programu (dimenzija, sezona, jedna/par/komplet, gazni sloj, proizvođač, DOT, vozilo, lokacija, napomena) + cijena; filteri, slike, premještanje, prodaja, povrat, etiketa. Šifre G1, G2… (globalna pretraga ih nalazi) |
 | **Cjenovnik vozila** | na vozilu: koliko koja vrsta dijela košta (dogovor kad vozilo stigne). Novi dio sa vozila sam dobije tu cijenu; dugmad postavljaju cijene i na već unesene dijelove; dio pokazuje ako mu se cijena razlikuje od cjenovnika |
+| **Prijedlog cjenovnika** | na vozilu dugme „Predloži cijene iz prodaja”: prosjek prodaja zadnje 2 godine (isti model → ista marka → sve), zaokruženo naviše na 5 KM; ili prepis cjenovnika sa drugog vozila istog modela |
+| **Danas** | na početnoj: prodato danas (i razlika od jučer), uneseno, novi i hitni nalozi, vraćeno, dijelovi bez cijene |
+| **Prečice** | `/` pretraga, `n` novi dio, `v` novo vozilo |
 | **Rekao sam kupcu** | na svakom dijelu brzi upis iznosa koji je neko rekao kupcu (ko, kad, koliko, napomena) |
 | **Felne** | unos (F-šifre), filteri po vrsti/prečniku/širini/šarafima, premještanje, prodaja, povrat |
 | **Magacin** | magacini → prolazi → regali → police → palete/kutije; automatski kodovi (A/B/C, R1, P123, PL5, K45), dodatne oznake (P600B), merdevine/viljuškar, premještanje paleta/kutija, etikete |

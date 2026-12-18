@@ -92,3 +92,49 @@ app.del('/api/parts/:id/quotes/:qid', ctx => {
   run('DELETE FROM app_part_quote WHERE id=?', q.id);
   return { quotes: partQuotes(ctx.params.id) };
 });
+
+// ---- Prijedlog cjenovnika: iz prodaja istog modela (pa iste vrste uopšte) i iz cjenovnika drugih vozila istog modela ----
+const up5 = n => Math.ceil(n / 5) * 5; // uvijek naviše na 5 KM
+app.get('/api/vehicles/:id/prices/suggest', ctx => {
+  need(ctx.user, 'ROLE_VEH_U', 'ROLE_SP_U');
+  const v = get('SELECT id, model_id, make_id FROM vehicle WHERE id=?', ctx.params.id);
+  if (!v) throw notFound('Vozilo ne postoji');
+  const have = new Set(all('SELECT type_id FROM app_vehicle_price WHERE vehicle_id=?', v.id).map(r => r.type_id));
+  const since = "date('now','-2 years')";
+  // vrste: skinute sa ovog vozila + najprodavanije vrste ovog modela
+  const types = new Map();
+  for (const r of all(`SELECT p.type_id, t.title, count(*) n FROM spare_part p JOIN spare_part_type t ON t.id=p.type_id WHERE p.vehicle_id=? AND p.active=1 GROUP BY p.type_id`, v.id))
+    types.set(r.type_id, { type_id: r.type_id, type_title: r.title, on_vehicle: r.n });
+  for (const r of all(`SELECT p.type_id, t.title FROM spare_part_sale_history h JOIN spare_part p ON p.id=h.part_id JOIN spare_part_type t ON t.id=p.type_id
+      WHERE h.status='SOLD' AND p.model_id=? AND h.created_date>=${since} GROUP BY p.type_id ORDER BY count(*) DESC LIMIT 40`, v.model_id))
+    if (!types.has(r.type_id)) types.set(r.type_id, { type_id: r.type_id, type_title: r.title, on_vehicle: 0 });
+  const stat = (where, ...a) => get(`SELECT count(*) n, avg(h.the_price) avg FROM spare_part_sale_history h JOIN spare_part p ON p.id=h.part_id
+      WHERE h.status='SOLD' AND h.the_price>0 AND h.created_date>=${since} AND ${where}`, ...a);
+  const rows = [];
+  for (const t of types.values()) {
+    if (have.has(t.type_id)) continue;
+    let s = stat('p.type_id=? AND p.model_id=?', t.type_id, v.model_id), src = 'isti model';
+    if (s.n < 2) { const s2 = stat('p.type_id=? AND p.make_id=?', t.type_id, v.make_id); if (s2.n >= 2) { s = s2; src = 'ista marka'; } }
+    if (s.n < 2) { const s3 = stat('p.type_id=?', t.type_id); if (s3.n >= 3) { s = s3; src = 'sve marke'; } }
+    rows.push({ ...t, price: s.n ? up5(s.avg) : null, sales: s.n, source: s.n ? src : null });
+  }
+  rows.sort((a, b) => (b.on_vehicle > 0) - (a.on_vehicle > 0) || (b.sales - a.sales) || a.type_title.localeCompare(b.type_title));
+  const others = all(`SELECT v2.id, v2.internal_code, v2.model_year, count(vp.id) n FROM vehicle v2 JOIN app_vehicle_price vp ON vp.vehicle_id=v2.id
+    WHERE v2.model_id=? AND v2.id<>? AND v2.active=1 GROUP BY v2.id ORDER BY v2.created_date DESC LIMIT 10`, v.model_id, v.id);
+  return { rows, others };
+});
+
+app.post('/api/vehicles/:id/prices/copy', ctx => {
+  need(ctx.user, 'ROLE_VEH_U', 'ROLE_SP_U');
+  const from = ctx.body.from_id; const vid = ctx.params.id; const t = now();
+  if (!from || from === vid) throw bad('Izaberite vozilo');
+  let n = 0;
+  tx(() => {
+    for (const r of all('SELECT type_id, price FROM app_vehicle_price WHERE vehicle_id=?', from)) {
+      if (get('SELECT 1 x FROM app_vehicle_price WHERE vehicle_id=? AND type_id=?', vid, r.type_id)) continue;
+      insert('app_vehicle_price', { id: uuid(), vehicle_id: vid, type_id: r.type_id, price: r.price, created_by_id: ctx.user.id, created_date: t, modified_by_id: ctx.user.id, modified_date: t });
+      n++;
+    }
+  });
+  return { copied: n, rows: priceList(vid) };
+});

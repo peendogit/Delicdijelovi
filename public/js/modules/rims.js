@@ -13,7 +13,7 @@ route('/felne', async (params, query, main) => {
     const d = await GET('/api/rims?' + qs({ ...q, limit: 50 }));
     clear(res, h('div.muted', { style: { margin: '6px 2px' } }, `Pronađeno: ${d.total}`), h('div.card.p0', h('div.list', d.rows.length ? d.rows.map(r => h('a.item', { href: '#/felne/' + r.id },
       h('img.th', { src: img(r.image_id), loading: 'lazy' }),
-      h('div.bd', h('div.t', r.title), h('div.s', h('span.code', r.internal_code), r.model_label ? h('span', r.model_label) : null, r.location_code ? h('b', '📍 ' + r.location_code) : null,
+      h('div.bd', h('div.t', r.title), h('div.s', h('span.code', r.internal_code), r.model_label ? h('span', r.model_label) : null, r.location_code ? h('b', r.location_code) : null,
         r.damaged ? h('span', 'oštećene') : null, r.screw_included ? h('span', 'sa šarafima') : null)),
       h('div.rt', r.price ? h('span.price', fmtMoney(r.price)) : null, r.status === 'SOLD' ? statusBadge('SOLD') : null))) : empty())),
       pager(d.total, q.offset, 50, o => { q.offset = o; load(); }));
@@ -56,7 +56,7 @@ route('/felne/:id', async ({ id }, query) => {
       h('div.card', kv([['Šifra', h('span.code', r.internal_code)], ['Status', statusBadge(r.status)], ['Cijena', r.price ? h('span.price', fmtMoney(r.price, r.currency_id)) : 'nije unesena'],
         ['Lokacija', r.location_id ? h('a', { href: '#/magacin/lokacija/' + r.location_id }, r.location_label) : '—'],
         ['Vrsta', r.type_title], ['Prečnik', r.diameter_title], ['Širina', r.width_title], ['Raspon šarafa', r.pattern_title], ['ET', r.offSet], ['Centralna rupa', r.center_hole],
-        ['Vozilo', r.model_label], ['Donor', r.vehicle_id ? h('a', { href: '#/vozila/' + r.vehicle_id }, '🚗 ' + r.vehicle_code) : null],
+        ['Vozilo', r.model_label], ['Donor', r.vehicle_id ? h('a', { href: '#/vozila/' + r.vehicle_id }, 'vozilo ' + r.vehicle_code) : null],
         ['Oštećene', r.damaged ? 'Da' : 'Ne'], ['Šarafi uključeni', r.screw_included ? 'Da' : 'Ne'], ['Hromirane/niklovane', r.chrome_nickel_plated ? 'Da' : null],
         ['Napomena', r.note], ['OLX', r.external_olx_id], ['Unesene', fmtDT(r.created_date)]]))),
     h('div.card', tb));

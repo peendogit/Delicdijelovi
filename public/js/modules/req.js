@@ -16,7 +16,7 @@ function reqCard(r, reload) {
     h('img.th', { src: img(r.image_id), loading: 'lazy' }),
     h('div.bd',
       h('div.t', '#' + r.the_number + ' · ' + (r.part_title || (r.rims_code ? 'Felne ' + r.rims_code : ''))),
-      h('div.s', h('span.code', r.part_code || r.rims_code || ''), r.current_location_code ? h('b', { style: { color: 'var(--tx)' } }, '📍 ' + r.current_location_code) : null,
+      h('div.s', h('span.code', r.part_code || r.rims_code || ''), r.current_location_code ? h('b', { style: { color: 'var(--tx)' } }, r.current_location_code) : null,
         r.urgent ? badge('HITNO', 'red') : null, r.shipment ? badge('Slanje', 'blue') : null, h('span', r.created_by_name), h('span', fmtDT(r.created_date))),
       r.description ? h('div.s', { style: { color: 'var(--tx)' } }, '💬 ' + r.description) : null,
       r.location_label && active ? h('div.s', r.location_label) : null),

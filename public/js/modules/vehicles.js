@@ -1,7 +1,7 @@
-import { h, clear, route, GET, POST, PUT, DEL, qs, go, can, lookups, models, E, img, fmtDT, fmtDate, fmtMoney, field, input, textarea, select, combo, formData, modal, confirmBox, toast, run, gallery, kv, badge, pager, tabs, loading, empty, setQuery , refresh, toolbarN, fab } from '../lib.js';
+import { h, clear, route, GET, POST, PUT, DEL, qs, go, can, lookups, models, E, img, fmtDT, fmtDate, fmtMoney, field, input, textarea, select, combo, formData, modal, confirmBox, toast, run, gallery, kv, badge, pager, tabs, loading, empty, setQuery , refresh, toolbarN, fab, ccm } from '../lib.js';
 import { makeItems, modelItems, partItem, typeItems } from './parts.js';
 
-const vBadge = s => badge(E.vstatus[s] || s, s === 'COMPLETE' ? 'blue' : s === 'SOLD' ? 'red' : 'green');
+const vBadge = s => badge(E.vstatus[s] || (s === 'UNSOLD' || !s ? 'Za dijelove' : s), s === 'COMPLETE' ? 'blue' : s === 'SOLD' ? 'red' : 'green');
 
 route('/vozila', async (params, query, main) => {
   const L = await lookups();
@@ -14,7 +14,7 @@ route('/vozila', async (params, query, main) => {
     clear(res, h('div.muted', { style: { margin: '6px 2px' } }, `Ukupno: ${d.total}`), h('div.card.p0', h('div.list', d.rows.length ? d.rows.map(v => h('a.item', { href: '#/vozila/' + v.id },
       h('img.th', { src: img(v.image_id), loading: 'lazy' }),
       h('div.bd', h('div.t', `${v.internal_code} · ${v.model_label} ${v.model_year}`),
-        h('div.s', [E.fuel[v.fuel_type], v.cylinder_capacity ? v.cylinder_capacity + ' ccm' : '', v.power ? v.power + ' kW' : '', v.engine_code, E.gearbox[v.gearbox_type], v.chassis_number].filter(Boolean).map(x => h('span', x)))),
+        h('div.s', [E.fuel[v.fuel_type], ccm(v.cylinder_capacity), v.power ? v.power + ' kW' : '', v.engine_code, E.gearbox[v.gearbox_type], v.chassis_number].filter(Boolean).map(x => h('span', x)))),
       h('div.rt', vBadge(v.status), h('span.muted', `${v.parts_unsold} na stanju · ${v.parts_sold} prod.`), v.status === 'COMPLETE' && v.price ? h('span.price', fmtMoney(v.price)) : null))) : empty())),
       pager(d.total, q.offset, 50, o => { q.offset = o; load(); }));
   };
@@ -45,7 +45,7 @@ route('/vozila/:id', async ({ id }) => {
   const info = kv([
     ['Šifra', h('span.code', v.internal_code)], ['Status', vBadge(v.status)],
     ['Vozilo', v.model_label], ['Godište', v.model_year], ['Kilometraža', v.mileage ? v.mileage.toLocaleString('bs-BA') + ' km' : null],
-    ['VIN', v.chassis_number], ['Gorivo', E.fuel[v.fuel_type]], ['Motor', [v.cylinder_capacity ? v.cylinder_capacity + ' ccm' : '', v.power ? v.power + ' kW' : '', v.engine_code].filter(Boolean).join(' · ')],
+    ['VIN', v.chassis_number], ['Gorivo', E.fuel[v.fuel_type]], ['Motor', [ccm(v.cylinder_capacity), v.power ? v.power + ' kW' : '', v.engine_code].filter(Boolean).join(' · ')],
     ['Broj motora', v.engine_number], ['Mjenjač', [E.gearbox[v.gearbox_type], v.gearbox_speed ? v.gearbox_speed + ' br.' : '', v.gearbox_code].filter(Boolean).join(' · ')],
     ['Pogon', E.drive[v.drive_train]], ['Karoserija', E.body[v.the_type]], ['Boja', v.color],
     ['Felne', [v.rims_type_title, v.rims_diameter_title, v.rims_width_title, v.rims_pattern_title, v.rims_offSet ? 'ET' + v.rims_offSet : '', v.rims_center_hole ? 'CB ' + v.rims_center_hole : ''].filter(Boolean).join(' ')],
@@ -108,7 +108,7 @@ async function vehicleForm(v) {
     field('Broj šasije (VIN)', I('chassis_number', { maxlength: 17, style: { textTransform: 'uppercase' } }), { wide: true }), field('Boja', I('color', { maxlength: 20 })),
     field('Karoserija', select('the_type', v.the_type, E.body)),
     h('div.sect', 'Motor i mjenjač'),
-    field('Gorivo', select('fuel_type', v.fuel_type, E.fuel)), field('Kubikaža (ccm)', I('cylinder_capacity', { type: 'number' })), field('Snaga (kW)', I('power', { type: 'number' })),
+    field('Gorivo', select('fuel_type', v.fuel_type, E.fuel)), field('Kubikaža', I('cylinder_capacity', { type: 'number', step: 'any' })), field('Snaga (kW)', I('power', { type: 'number' })),
     field('Oznaka motora', I('engine_code', { maxlength: 10, style: { textTransform: 'uppercase' } })), field('Broj motora', I('engine_number', { maxlength: 20 })),
     field('Mjenjač', select('gearbox_type', v.gearbox_type, E.gearbox)), field('Broj brzina', I('gearbox_speed', { type: 'number' })), field('Oznaka mjenjača', I('gearbox_code', { maxlength: 10, style: { textTransform: 'uppercase' } })),
     field('Pogon', select('drive_train', v.drive_train, E.drive)),
@@ -165,6 +165,7 @@ function planCard(vid) {
           h('td.n', edit ? h('button.icon', { 'aria-label': 'Obriši stavku', title: 'Obriši', onclick: async () => { const x = await save([{ type_id: r.type_id, price: null }]); if (x) draw(x); } }, '×') : null));
       }))) : h('div.muted', 'Cjenovnik još nije upisan.'),
       edit ? h('div.plan-add', typeC, priceI, h('button.primary', { onclick: add }, 'Dodaj')) : null,
+      edit ? h('div.row', { style: { marginTop: '12px' } }, h('button', { onclick: async () => { if (await suggestDialog(vid)) draw(); } }, 'Predloži cijene iz prodaja')) : null,
       edit && d.missing.length ? h('div', { style: { marginTop: '12px' } }, h('div.muted', 'Skinuto sa vozila, a nema u cjenovniku:'),
         h('div.chips', { style: { marginTop: '6px' } }, d.missing.map(m => h('button.chip', { onclick: () => { typeC.value = m.type_id; priceI.focus(); } }, `${m.type_title} (${m.n})`)))) : null,
       edit && can('ROLE_SP_U') && diff ? h('div.row', { style: { marginTop: '14px' } },
@@ -173,4 +174,25 @@ function planCard(vid) {
   };
   draw().catch(e => clear(box, h('h2', 'Cjenovnik vozila'), h('p.muted', e.message)));
   return box;
+}
+
+// Prijedlog cjenovnika: prosjek prodaja (isti model → ista marka → sve), zaokruženo naviše na 5 KM; ili kopija sa drugog vozila istog modela
+async function suggestDialog(vid) {
+  const d = await GET(`/api/vehicles/${vid}/prices/suggest`);
+  const rows = d.rows.map(r => ({ ...r, chk: h('input', { type: 'checkbox', checked: r.price != null }), inp: input('p', r.price ?? '', { type: 'number', step: '5', inputmode: 'numeric', class: 'plan-price', 'aria-label': 'Cijena ' + r.type_title }) }));
+  rows.forEach(r => r.inp.addEventListener('input', () => { r.chk.checked = r.inp.value !== ''; }));
+  const copySel = d.others.length ? select('from', '', Object.fromEntries(d.others.map(o => [o.id, `vozilo ${o.internal_code}${o.model_year ? ' (' + o.model_year + ')' : ''} · ${o.n} stavki`])), { placeholder: 'Izaberi vozilo' }) : null;
+  const body = [
+    copySel ? h('div.card.note', { style: { display: 'grid', gap: '8px', margin: 0 } }, h('span', 'Isti model već ima cjenovnik na drugom vozilu. Možete ga prepisati:'),
+      h('div.row', h('div.grow', copySel), h('button', { onclick: async () => { if (!copySel.value) return; const r = await run(() => POST(`/api/vehicles/${vid}/prices/copy`, { from_id: copySel.value })); if (r) { toast(`Prepisano ${r.copied} stavki`); document.querySelector('.modal-bg')?.remove(); refresh(); } } }, 'Prepiši'))) : null,
+    rows.length ? h('p.muted', { style: { margin: 0 } }, 'Cijene su prosjek prodaja u zadnje 2 godine, zaokružene naviše na 5 KM. Izmijenite šta treba i sačuvajte.') : h('p.muted', 'Nema prodaja za ovaj model iz kojih bi se predložile cijene.'),
+    rows.length ? h('table.tbl', h('tbody', rows.map(r => h('tr', h('td', { style: { width: '28px' } }, r.chk),
+      h('td', h('b', r.type_title), h('div.muted', [r.on_vehicle ? `skinuto ${r.on_vehicle}` : null, r.sales ? `${r.sales} prodaja · ${r.source}` : 'nema prodaja'].filter(Boolean).join(' · '))),
+      h('td.n', r.inp, ' KM'))))) : null,
+  ];
+  return modal('Prijedlog cjenovnika', body, [{ label: 'Odustani' }, rows.length ? { label: 'Sačuvaj označene', primary: true, onClick: async () => {
+    const items = rows.filter(r => r.chk.checked && r.inp.value !== '').map(r => ({ type_id: r.type_id, price: r.inp.value }));
+    if (!items.length) throw new Error('Ništa nije označeno');
+    await PUT(`/api/vehicles/${vid}/prices`, { items }); toast(`Upisano ${items.length} stavki`);
+  } } : null].filter(Boolean));
 }

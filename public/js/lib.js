@@ -34,6 +34,8 @@ export const fmtNum = v => (v == null ? '' : Number(v).toLocaleString('bs-BA'));
 export const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 
 // ---------- Šifarnici (enumi) ----------
+// Kubikaža: u bazi je u litrima (1.9) ili ccm (1896)
+export const ccm = n => (n == null || n === '' ? '' : Number(n) < 20 ? Number(n).toFixed(1) + ' l' : Math.round(n) + ' ccm');
 export const E = {
   status: { UNSOLD: 'Na stanju', SOLD: 'Prodat' },
   fuel: { DIESEL: 'Dizel', PETROL: 'Benzin', HYBRID: 'Hibrid', LPG: 'Plin', ELECTRIC: 'Električni' },

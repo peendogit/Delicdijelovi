@@ -1,6 +1,6 @@
 // Service worker: aplikacija se može instalirati i otvara se i bez interneta (zadnja verzija ekrana).
 // Kod (HTML/JS/CSS) se uvijek prvo traži sa servera — ažuriranja stižu odmah; keš je samo rezerva.
-const CACHE = 'delic-v8';
+const CACHE = 'delic-v9';
 const SHELL = ['/', '/index.html', '/app.css', '/js/app.js', '/js/lib.js', '/fonts.css', '/fonts/barlow-latin-400-normal.woff2', '/fonts/barlow-latin-600-normal.woff2', '/noimg.svg', '/favicon.svg', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png',
   ...['dashboard', 'parts', 'vehicles', 'rims', 'tires', 'whs', 'req', 'users', 'admin', 'analytics', 'pricing', 'bulk', 'calc', 'demand', 'sales', 'share'].map(m => `/js/modules/${m}.js`)];

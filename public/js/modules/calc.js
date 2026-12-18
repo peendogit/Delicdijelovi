@@ -29,7 +29,7 @@ route('/kalkulator', async (params, query, main) => {
     }
     const e = d.earned;
     clear(res,
-      h('div.art-head', h('div.ttl', h('h1', '🚗 ' + d.model + (yearI.value ? ' · ' + yearI.value : '')), h('div.muted', `Poređenje: ${d.basis} · ${d.n} vozila iz vaše istorije · `, badge(conf[0], conf[1]))),
+      h('div.art-head', h('div.ttl', h('h1', 'vozilo ' + d.model + (yearI.value ? ' · ' + yearI.value : '')), h('div.muted', `Poređenje: ${d.basis} · ${d.n} vozila iz vaše istorije · `, badge(conf[0], conf[1]))),
         h('div', { style: { textAlign: 'right' } }, h('div.muted', 'PREPORUČENI MAKSIMUM'), h('div.price', { style: { fontSize: '28px' } }, d.recommended_max != null ? fmtMoney(d.recommended_max) : '—'))),
       verdict,
       h('div.stats',

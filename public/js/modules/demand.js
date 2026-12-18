@@ -47,7 +47,7 @@ route('/trazeno', async (params, query, main) => {
             r.note ? h('div.s', '💬 ' + r.note) : null,
             r.match_count ? h('div', { style: { marginTop: '6px', background: 'var(--okl)', padding: '6px 8px', borderRadius: '4px' } },
               h('b', { style: { color: 'var(--ok)' } }, `Sada imamo ${r.match_count}${r.match_count >= 5 ? '+' : ''}: `),
-              r.matches.map(m => h('a.chip', { href: '#/dijelovi/' + m.id, style: { margin: '2px' } }, m.internal_code + (m.location_code ? ' 📍' + m.location_code : '') + (m.price ? ' · ' + fmtMoney(m.price) : '')))) : null),
+              r.matches.map(m => h('a.chip', { href: '#/dijelovi/' + m.id, style: { margin: '2px' } }, m.internal_code + (m.location_code ? ' · ' + m.location_code : '') + (m.price ? ' · ' + fmtMoney(m.price) : '')))) : null),
           h('div.rt',
             r.status === 'OPEN' ? h('button.sm', { onclick: () => setSt('NOTIFIED') }, 'Javio sam') : null,
             ['OPEN', 'NOTIFIED'].includes(r.status) ? h('button.sm.primary', { onclick: () => setSt('DONE') }, 'Riješeno') : null,

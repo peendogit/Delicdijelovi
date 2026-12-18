@@ -1,7 +1,6 @@
 import {
   h, clear, route, GET, POST, PUT, DEL, qs, go, can, state, lookups, models, E, img, fmtDT, fmtDate, fmtMoney, field, input, textarea, select, check, combo,
-  locationInput, formData, modal, confirmBox, toast, run, gallery, kv, badge, statusBadge, reqBadge, pager, tabs, loading, empty, setQuery, printLabels, uploadImages, refresh, toolbar, fab, readCatalogFromPhoto,
-} from '../lib.js';
+  locationInput, formData, modal, confirmBox, toast, run, gallery, kv, badge, statusBadge, reqBadge, pager, tabs, loading, empty, setQuery, printLabels, uploadImages, refresh, toolbar, fab, readCatalogFromPhoto, ccm } from '../lib.js';
 
 export const typeItems = L => L.types.filter(t => t.active).map(t => ({ value: t.id, label: t.title, sub: L.groups.find(g => g.id === t.group_id)?.title }));
 export const makeItems = L => L.makes.filter(m => m.active).map(m => ({ value: m.id, label: m.name }));
@@ -16,7 +15,7 @@ export function partItem(p, opts = {}) {
     h('div.bd',
       h('div.t', p.title),
       h('div.s', h('span.code', p.internal_code), p.catalog_number ? h('span', p.catalog_number) : null, p.side ? h('span', E.side[p.side] || p.side) : null,
-        p.location_code ? h('b', '📍 ' + p.location_code) : null, p.vehicle_code ? h('span', '🚗 ' + p.vehicle_code) : null, p.created_date ? h('span', fmtDate(p.created_date)) : null)),
+        p.location_code ? h('b', p.location_code) : null, p.vehicle_code ? h('span', 'vozilo ' + p.vehicle_code) : null, p.created_date ? h('span', fmtDate(p.created_date)) : null, p.quote_amount != null ? h('span.said', 'rečeno ' + fmtMoney(p.quote_amount)) : null)),
     h('div.rt', p.price ? h('span.price', fmtMoney(p.price, p.currency_id)) : null, p.status === 'SOLD' ? statusBadge('SOLD') : null, p.part_set ? badge('komplet') : null, p.parent_id ? badge('dio kompleta') : null));
 }
 
@@ -30,8 +29,8 @@ function partRow(p, check) {
     h('td', p.catalog_number || (p.catalog_number_damaged ? h('span.muted', 'nečitljiv') : '')),
     h('td', E.side[p.side] || ''),
     h('td', p.location_code ? h('b', p.location_code) : ''),
-    h('td', { style: { whiteSpace: 'nowrap' } }, p.vehicle_code ? '🚗 ' + p.vehicle_code : ''),
-    h('td.n', p.price ? h('span.price', fmtMoney(p.price, p.currency_id)) : '', p.status === 'SOLD' ? h('div', statusBadge('SOLD')) : null));
+    h('td', { style: { whiteSpace: 'nowrap' } }, p.vehicle_code || ''),
+    h('td.n', p.price ? h('span.price', fmtMoney(p.price, p.currency_id)) : '', p.quote_amount != null ? h('div.said', 'rečeno ' + fmtMoney(p.quote_amount)) : null, p.status === 'SOLD' ? h('div', statusBadge('SOLD')) : null));
 }
 
 route('/dijelovi', async (params, query, main) => {
@@ -262,7 +261,7 @@ route('/dijelovi/:id', async ({ id }, query, main) => {
     ['Kat. br. proizvođača', p.catalog_number_manufacturer],
     ['Strana', E.side[p.side] || p.side],
     ['Gorivo', E.fuel[p.fuel_type] || p.fuel_type],
-    ['Motor', [p.cylinder_capacity ? p.cylinder_capacity + ' ccm' : '', p.power ? p.power + ' kW' : '', p.engine_code].filter(Boolean).join(' · ')],
+    ['Motor', [ccm(p.cylinder_capacity), p.power ? p.power + ' kW' : '', p.engine_code].filter(Boolean).join(' · ')],
     ['Broj motora', p.engine_number],
     ['Mjenjač', [E.gearbox[p.gearbox_type], p.gearbox_speed ? p.gearbox_speed + ' br.' : '', p.gearbox_code].filter(Boolean).join(' · ')],
     ['Pogon', E.drive[p.drive_train]], ['Karoserija', E.body[p.vehicle_type]], ['Boja', p.color],
@@ -343,7 +342,7 @@ async function partForm(p, query, main) {
   const mk = (name, el) => (F[name] = el);
   const engineFields = [
     field('Gorivo', mk('fuel_type', select('fuel_type', p.fuel_type, E.fuel))),
-    field('Kubikaža (ccm)', mk('cylinder_capacity', input('cylinder_capacity', p.cylinder_capacity, { type: 'number', inputmode: 'numeric' }))),
+    field('Kubikaža', mk('cylinder_capacity', input('cylinder_capacity', p.cylinder_capacity, { type: 'number', step: 'any', inputmode: 'decimal' }))),
     field('Snaga (kW)', mk('power', input('power', p.power, { type: 'number', inputmode: 'numeric' }))),
     field('Oznaka motora', mk('engine_code', input('engine_code', p.engine_code, { maxlength: 10, style: { textTransform: 'uppercase' } }))),
     h('div.field', { 'data-eng-no': 1 }, h('span', 'Broj motora'), mk('engine_number', input('engine_number', p.engine_number, { maxlength: 20 }))),
