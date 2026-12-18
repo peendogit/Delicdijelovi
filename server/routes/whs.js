@@ -78,6 +78,7 @@ app.get('/api/assets/:id', ctx => {
       (SELECT x.id FROM lib_attachment x WHERE x.object_id=p.id AND x.active=1 ORDER BY x.main_picture DESC LIMIT 1) image_id
     FROM spare_part p LEFT JOIN whs_ast l ON l.id=p.location_id WHERE ${locFilter} AND p.active=1 AND p.status='UNSOLD' ORDER BY p.title LIMIT 2000`, a.id);
   a.rims = all(`SELECT r.id, r.internal_code, r.price FROM rims r WHERE ${locFilter.replace(/p\./g, 'r.')} AND r.active=1 AND r.status='UNSOLD'`, a.id);
+  a.tires = all(`SELECT t.id, t.internal_code, t.width, t.profile, t.diameter FROM app_tire t WHERE ${locFilter.replace(/p\./g, 't.')} AND t.active=1 AND t.status='UNSOLD'`, a.id);
   a.history = all(`SELECT h.created_date, p.code_extended parent_code, u.full_name user_name FROM whs_ast_location_history h LEFT JOIN whs_ast p ON p.id=h.parent_id
     LEFT JOIN core_user u ON u.id=h.created_by_id WHERE h.asset_id=? ORDER BY h.id DESC LIMIT 50`, a.id);
   return a;

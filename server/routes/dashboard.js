@@ -50,6 +50,8 @@ app.get('/api/search', ctx => {
   if (p) res.push({ kind: 'part', id: p.id, label: `${p.internal_code} · ${p.title}`, sub: p.status === 'SOLD' ? 'Prodat' : 'Na stanju' });
   const r = get('SELECT id, internal_code FROM rims WHERE upper(internal_code)=? AND active=1', U);
   if (r) res.push({ kind: 'rims', id: r.id, label: `Felna ${r.internal_code}` });
+  const g = /^G\d+$/.test(U) ? get('SELECT id, internal_code, status FROM app_tire WHERE upper(internal_code)=? AND active=1', U) : null;
+  if (g) res.push({ kind: 'tire', id: g.id, label: `Guma ${g.internal_code}`, sub: g.status === 'SOLD' ? 'Prodata' : 'Na stanju' });
   if (/^\d+$/.test(q)) {
     const v = get('SELECT id, internal_code, model_id, model_year FROM vehicle WHERE internal_code=? AND active=1', q);
     if (v) res.push({ kind: 'vehicle', id: v.id, label: `Vozilo ${v.internal_code}`, sub: String(v.model_year) });

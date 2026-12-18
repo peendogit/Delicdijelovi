@@ -13,6 +13,7 @@ const KIND = {
   SPARE_PART: { table: 'spare_part', auth: ['ROLE_SP_U', 'ROLE_SP_C', 'ROLE_USR_LIB_UP'] },
   VEHICLE: { table: 'vehicle', auth: ['ROLE_VEH_U', 'ROLE_VEH_C', 'ROLE_USR_LIB_UP'] },
   RIMS: { table: 'rims', auth: ['ROLE_RIMS_U', 'ROLE_RIMS_C', 'ROLE_USR_LIB_UP'] },
+  TIRE: { table: 'app_tire', auth: ['ROLE_RIMS_U', 'ROLE_RIMS_C', 'ROLE_USR_LIB_UP'] },
 };
 export const imgPath = (id, thumb) => path.join(UPLOADS, id.replace(/[^a-zA-Z0-9-]/g, '') + (thumb ? '_t' : '') + '.jpg');
 

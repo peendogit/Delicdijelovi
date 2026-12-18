@@ -9,7 +9,7 @@ export async function suggestionDialog(partId, current) {
   const s = await GET('/api/pricing/part/' + partId);
   if (!s.price) { toast('Nema dovoljno prodaja za prijedlog', 'err'); return null; }
   const pr = input('price', s.price, { type: 'number', step: '0.01', inputmode: 'decimal' });
-  return modal('💡 Prijedlog cijene', [
+  return modal('Prijedlog cijene', [
     h('div.row', h('b', { style: { fontSize: '28px', color: 'var(--g2)' } }, fmtMoney(s.price)), levelBadge(s.level)),
     h('p.muted', `Na osnovu ${s.n} prodaja (${s.basis}). Raspon: ${fmtMoney(s.min)} – ${fmtMoney(s.max)}.${current ? ' Trenutna cijena: ' + fmtMoney(current) + '.' : ''}`),
     field('Cijena koju upisujem', pr),
@@ -37,7 +37,7 @@ route('/cijene', async (params, query, main) => {
       h('div.stat', h('b', c.none.toLocaleString('bs-BA')), h('span', 'Bez podataka'))));
     clear(res,
       h('div.card', h('div.row', h('b.grow', `Prikazano: ${d.total.toLocaleString('bs-BA')} dijelova bez cijene`),
-        h('button', { disabled: !d.rows.length, onclick: () => applyPage(d.rows) }, `✔ Odobri ovu stranicu (${d.rows.filter(r => !skip.has(r.id)).length})`),
+        h('button', { disabled: !d.rows.length, onclick: () => applyPage(d.rows) }, `Odobri ovu stranicu (${d.rows.filter(r => !skip.has(r.id)).length})`),
         h('button.primary', { disabled: !d.total, onclick: () => applyAll(d.total) }, `✔✔ Odobri SVE po filteru (${d.total.toLocaleString('bs-BA')})`))),
       h('div.card.p0', h('div.list', d.rows.length ? d.rows.map(row) : empty('Nema dijelova bez cijene za ovaj filter'))),
       pager(d.total, q.offset, LIMIT, o => { q.offset = o; load(); window.scrollTo(0, 0); }));
@@ -82,7 +82,7 @@ route('/cijene', async (params, query, main) => {
   const tp = combo('type_id', q.type_id, typeItems(L), { placeholder: 'Sve vrste' }); tp.addEventListener('change', () => set('type_id', tp.value));
   const imgs = select('with_images', q.with_images, { 1: 'Samo sa slikama' }, { placeholder: 'Sa i bez slika' }); imgs.onchange = () => set('with_images', imgs.value);
   clear(main, h('div',
-    h('div.head', h('h1', '💡 Prijedlozi cijena')),
+    h('div.head', h('h1', 'Prijedlozi cijena')),
     h('div.card', h('p.muted', { style: { marginTop: 0 } }, 'Prijedlozi se računaju iz vaših stvarnih prodaja (srednja cijena zadnjih prodaja istog dijela). Provjereno na prodajama iz 2026: prijedlog obično odstupa od stvarne prodajne cijene ~16% kad postoji isti kataloški broj, ~20% za isti model, ~33% kad postoji samo marka. Ništa se ne upisuje dok ne odobrite, a svako odobravanje se može poništiti.'),
       h('div.filters', lvl, grp, mk, tp, imgs)),
     info, res, batchesBox));

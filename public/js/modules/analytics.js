@@ -145,7 +145,7 @@ async function tabPotraznja(q, box) {
     clear(drill, loading()); drill.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const m = await GET('/api/analytics/demand/model/' + id + '?' + qs({ months }));
     clear(drill, h('div.card', { style: { borderLeft: '5px solid var(--or)' } },
-      h('div.row', h('h2.grow', { style: { margin: 0 } }, '🚗 ' + m.model), h('button.sm', { onclick: () => { q.model = ''; setQuery(q); clear(drill); } }, '✕ Zatvori')),
+      h('div.row', h('h2.grow', { style: { margin: 0 } }, '🚗 ' + m.model), h('button.sm', { onclick: () => { q.model = ''; setQuery(q); clear(drill); } }, 'Zatvori')),
       h('div.stats', { style: { marginTop: '10px' } }, st(fmtNum(m.totals.sold), `Prodatih dijelova (${months} mj.)`), st(fmtMoney(m.totals.revenue), 'Promet'), st(fmtNum(m.totals.stock), 'Dijelova na stanju'),
         st(fmtNum(m.donors.length), 'Donora ovog modela', m.donors[0] ? h('div.muted', 'zadnji ' + fmtDate(m.donors[0].created_date)) : null)),
       h('p.muted', 'Koji dijelovi se za ovaj model traže. Crveno NEMA = prodaje se, a trenutno nema na stanju.'),
@@ -161,20 +161,20 @@ async function tabPotraznja(q, box) {
     h('div.card', h('div.row', h('b', 'Marka:'), mk, h('span.muted', 'Sve je po tačnom modelu (generacija i godišta), npr. „Mercedes ML W164 (05-08)”. Klik na red otvara dijelove, klik na model otvara pregled modela.'))),
     drill,
     h('div', { id: 'demstats' }),
-    card('🚗 Najtraženija vozila — za koje modele se najviše prodaje dijelova',
+    card('Najtraženija vozila — za koje modele se najviše prodaje dijelova',
       table([{ l: 'Vozilo (tačan model)', f: r => h('b', r.model) }, { l: 'Prodatih dijelova', n: 1, f: r => h('b', fmtNum(r.sold)) }, { l: 'Promet', n: 1, f: r => fmtMoney(r.revenue) },
         { l: 'Vrsta dijelova traženo', n: 1, k: 'types' }, { l: 'Od toga fali', n: 1, f: r => (r.missing ? badge(r.missing + ' vrsta', 'orange') : '0') }, { l: 'Na stanju', n: 1, f: r => fmtNum(r.stock) },
         { l: 'Donora imali', n: 1, f: r => r.donors + (r.last_donor ? ' (zadnji ' + fmtDate(r.last_donor).slice(3) + ')' : '') }], d.models, r => openModel(r.model_id)),
       h('p.muted', '„Od toga fali” = broj vrsta dijelova koje se za taj model prodaju, a zaliha ne pokriva ni godinu dana. Visok promet + puno vrsta koje fale + nema skorijeg donora = dobro vozilo za otkup.')),
-    card('🔥 Ovo nabavljati — dio za tačan model koji se prodaje, a nema ga (ili ga je malo)', h('p.muted', `Bar 2 prodaje u zadnjih ${months} mj., a zaliha manja od godinu dana prodaje. Prvo su oni kojih uopšte nema.`), table(cols, d.shortage, openParts)),
-    card('⚡ Najbrže se prodaju (od unosa do prodaje)', table(cols, d.fastest, openParts)),
-    card('🐢 Previše na stanju za taj model', h('p.muted', 'Bar 8 komada za isti model, a prodaja ne bi potrošila ni za 5 godina.'),
+    card('Ovo nabavljati — dio za tačan model koji se prodaje, a nema ga (ili ga je malo)', h('p.muted', `Bar 2 prodaje u zadnjih ${months} mj., a zaliha manja od godinu dana prodaje. Prvo su oni kojih uopšte nema.`), table(cols, d.shortage, openParts)),
+    card('Najbrže se prodaju (od unosa do prodaje)', table(cols, d.fastest, openParts)),
+    card('Previše na stanju za taj model', h('p.muted', 'Bar 8 komada za isti model, a prodaja ne bi potrošila ni za 5 godina.'),
       table([{ l: 'Dio', f: r => h('span', h('b', r.type), h('div.muted', r.grp)) }, { l: 'Vozilo', k: 'model' }, { l: 'Na stanju', n: 1, f: r => fmtNum(r.stock) }, { l: 'Prodato', n: 1, k: 'sold' },
         { l: 'Zalihe za', n: 1, f: r => (r.months_of_stock == null ? 'ne prodaje se' : Math.round(r.months_of_stock / 12) + ' god.') }], d.overstock, openParts)));
   if (q.model) openModel(q.model);
   GET('/api/demand/stats?' + qs({ months })).then(ds => {
     const el = box.querySelector('#demstats'); if (!el) return;
-    clear(el, card(`📝 Šta kupci traže, a nismo imali (${ds.total.n || 0} zapisa, ${ds.total.done || 0} riješeno)`,
+    clear(el, card(`Šta kupci traže, a nismo imali (${ds.total.n || 0} zapisa, ${ds.total.done || 0} riješeno)`,
       ds.rows.length ? table([{ l: 'Dio', f: r => h('b', r.type_title || '—') }, { l: 'Vozilo', f: r => r.model_label || '' }, { l: 'Puta traženo', n: 1, f: r => h('b', r.n) },
         { l: 'Sad na stanju', n: 1, f: r => (r.stock ? badge(r.stock + ' kom', 'green') : badge('NEMA', 'red')) }, { l: 'Zadnji put', f: r => fmtDate(r.last) }], ds.rows)
         : h('p.muted', 'Još nema zapisa. Radnici upisuju u meniju „📝 Tražili, nismo imali” kad kupac traži nešto što nemate — ovdje se onda vidi prava potražnja, ne samo prodaja.')));
@@ -210,7 +210,7 @@ route('/analitika', async (params, query, main) => {
   const t = today();
   const q = { tab: query.tab || 'pregled', from: query.from || t.slice(0, 8) + '01', to: query.to || t, group: query.group || 'day', months: query.months || '12', make_id: query.make_id || '', model: query.model || '' };
   const body = h('div'); const tabBox = h('div'); const filt = h('div');
-  const TABS = [['pregled', '📈 Pregled'], ['ulaganja', '💰 Ulaganja'], ['zaliha', '📦 Zaliha'], ['potraznja', '🎯 Šta nabaviti'], ['vozila', '🚗 Vozila'], ['radnici', '👷 Radnici']];
+  const TABS = [['pregled', 'Pregled'], ['ulaganja', 'Ulaganja'], ['zaliha', 'Zaliha'], ['potraznja', 'Šta nabaviti'], ['vozila', 'Vozila'], ['radnici', 'Radnici']];
   const F = { ulaganja: tabUlaganja, pregled: tabPregled, zaliha: tabZaliha, potraznja: tabPotraznja, vozila: tabVozila, radnici: tabRadnici };
   const load = async () => {
     setQuery(q);

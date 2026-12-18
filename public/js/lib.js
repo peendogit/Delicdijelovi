@@ -344,12 +344,32 @@ export function beep() {
 
 // ---------- Traka radnji: glavne radnje kao velika dugmad, ostalo u "Više" ----------
 // Na telefonu se traka zakači za dno ekrana (iznad donjeg menija) — pod palcem.
+const TS = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const TICONS = [
+  [/^prodaj|prodat/i, TS('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>')],
+  [/nalog/i, TS('<path d="M8 4h8v3H8z"/><path d="M6 5H5v16h14V5h-1"/><path d="M9 12h6M9 16h4"/>')],
+  [/premjest|pomjeri/i, TS('<path d="M4 8h13l-3-3M20 16H7l3 3"/>')],
+  [/uredi|izmij/i, TS('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>')],
+  [/više/i, TS('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>')],
+  [/štamp|etiket/i, TS('<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/>')],
+  [/obriši|briši/i, TS('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')],
+  [/vrati|povrat/i, TS('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>')],
+  [/pošalji|podijeli/i, TS('<path d="M4 12l16-8-6 16-3-7z"/>')],
+  [/kopij/i, TS('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>')],
+  [/slik|kamer|foto/i, TS('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')],
+  [/^novi|^nova|^dodaj|\+/i, TS('<path d="M12 5v14M5 12h14"/>')],
+  [/felne/i, TS('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>')],
+  [/zatvori|donesen|završi|potvrdi/i, TS('<path d="M5 12l5 5 9-10"/>')],
+  [/preuzmi/i, TS('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')],
+];
 function tileize(b) {
   const t = b.textContent.trim();
   const m = t.match(/^(\S+)\s+(.+)$/);
-  if (m && !/[A-Za-zČĆŽŠĐčćžšđ0-9]/.test(m[1])) clear(b, h('span.ic', m[1]), h('span.lb', m[2]));
-  else if (!/[A-Za-z]/.test(t)) clear(b, h('span.ic', t), h('span.lb', 'Obriši'));
-  else clear(b, h('span.ic', '•'), h('span.lb', t));
+  let lb = t;
+  if (m && !/[A-Za-zČĆŽŠĐčćžšđ0-9]/.test(m[1])) lb = m[2];
+  else if (!/[A-Za-z]/.test(t)) lb = 'Obriši';
+  const hit = TICONS.find(([re]) => re.test(lb));
+  clear(b, h('span.ic', { html: hit ? hit[1] : TS('<circle cx="12" cy="12" r="1.5"/>') }), h('span.lb', lb.replace(/^\+\s*/, '')));
   b.classList.add('tile-btn');
   return b;
 }

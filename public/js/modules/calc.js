@@ -23,7 +23,7 @@ route('/kalkulator', async (params, query, main) => {
     if (offer && d.recommended_max) {
       const ok = offer <= d.recommended_max;
       verdict = h('div.card', { style: { borderLeft: `6px solid ${ok ? 'var(--ok)' : 'var(--red)'}`, fontSize: '16px' } },
-        h('b', { style: { color: ok ? 'var(--ok)' : 'var(--red)' } }, ok ? '✔ Isplati se' : '✖ Preskupo'),
+        h('b', { style: { color: ok ? 'var(--ok)' : 'var(--red)' } }, ok ? 'Isplati se' : 'Preskupo'),
         ` — traže ${fmtMoney(offer)}, preporučeni maksimum je ${fmtMoney(d.recommended_max)}`,
         !ok ? h('div.muted', `Ponuda bi trebala biti oko ${fmtMoney(d.recommended_max)} ili manje.`) : h('div.muted', `Ostaje prostora oko ${fmtMoney(d.recommended_max - offer)}.`));
     }
@@ -41,7 +41,7 @@ route('/kalkulator', async (params, query, main) => {
       h('div.card', h('h2', 'Kako je izračunato'), h('p', { style: { margin: 0 } },
         `Preporuka = ${Math.round(d.factor * 100)}% od onoga što ovakvo vozilo vrati od dijelova u prvih 12 mjeseci`,
         d.year_factor !== 1 ? `, korigovano za godište (×${d.year_factor.toFixed(2)})` : '', '. Ostatak pokriva rad, prostor, troškove i rizik.'),
-        d.saturated ? h('p', { style: { color: 'var(--red)', marginBottom: 0 } }, `⚠ Već imate ${fmtNum(d.stock)} dijelova ovog modela na stanju, a za 12 mjeseci prodalo se ${fmtNum(d.sold12.n)} — zaliha je veća nego inače (${d.stock_ratio} naspram prosjeka ${d.normal_ratio}), pa je preporuka smanjena.`) : null),
+        d.saturated ? h('p', { style: { color: 'var(--red)', marginBottom: 0 } }, `Već imate ${fmtNum(d.stock)} dijelova ovog modela na stanju, a za 12 mjeseci prodalo se ${fmtNum(d.sold12.n)} — zaliha je veća nego inače (${d.stock_ratio} naspram prosjeka ${d.normal_ratio}), pa je preporuka smanjena.`) : null),
       h('div.grid2',
         h('div.card', h('h2', 'Šta se za ovaj model traži (12 mj.)'), d.demand.length ? h('table.tbl', h('thead', h('tr', h('th', 'Dio'), h('th.n', 'Prodato'), h('th.n', 'Promet'), h('th.n', 'Na stanju'))),
           h('tbody', d.demand.map(r => h('tr', h('td', r.title), h('td.n', r.sold), h('td.n', fmtMoney(r.revenue)), h('td.n', r.stock ? r.stock : badge('NEMA', 'red')))))) : empty('Nema prodaja u zadnjih 12 mjeseci'),
@@ -51,10 +51,10 @@ route('/kalkulator', async (params, query, main) => {
             h('td.n', v.price ? fmtMoney(v.price) : '—'), h('td.n', v.m12 != null ? fmtMoney(v.m12) : h('span.muted', 'još nema god.')), h('td.n', h('b', fmtMoney(v.back))))))) : empty('Nema sličnih vozila'))));
   };
   clear(main, h('div',
-    h('div.head', h('h1', '🧮 Kalkulator otkupa vozila')),
+    h('div.head', h('h1', 'Kalkulator otkupa vozila')),
     h('div.card', h('p.muted', { style: { marginTop: 0 } }, 'Upišite vozilo koje vam nude. Program iz vaših prodaja izračuna koliko ovakvo vozilo donese od dijelova i do koje cijene se isplati kupiti.'),
       h('div.grid', field('Marka', makeC), field('Model', modelC, { wide: true }), field('Godište', yearI), field('Traže (KM)', offerI)),
-      h('div.row', { style: { marginTop: '10px', justifyContent: 'flex-end' } }, h('button.primary', { onclick: calc }, '🧮 Izračunaj'))),
+      h('div.row', { style: { marginTop: '10px', justifyContent: 'flex-end' } }, h('button.primary', { onclick: calc }, 'Izračunaj'))),
     res));
   if (query.make_id) calc();
 });

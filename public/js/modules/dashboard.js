@@ -8,7 +8,7 @@ route('/', async () => {
     can('ROLE_SP_C') ? h('button.primary', { onclick: () => go('/dijelovi/novi') }, '+ Novi dio') : null,
     can('ROLE_VEH_C') ? h('button', { onclick: () => go('/vozila/novo') }, '+ Novo vozilo') : null,
     can('ROLE_RIMS_C') ? h('button', { onclick: () => go('/felne/nova') }, '+ Nove felne') : null,
-    can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK') ? h('button', { onclick: () => go('/premjestanje') }, '📦 Premještanje') : null);
+    can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK') ? h('button', { onclick: () => go('/premjestanje') }, 'Premještanje') : null);
   const w = d.widgets.map(wd => {
     if (wd.key === 'active_req') {
       return h('div.card.p0', h('div', { style: { padding: '12px 14px 4px' } }, h('h2', wd.title, ' ', badge(wd.rows.length))),
@@ -27,6 +27,6 @@ route('/', async () => {
     h('div.stats', stat(c.parts, 'Dijelova na stanju', '/dijelovi'), stat(c.req, 'Aktivnih naloga', '/nalozi'), stat(c.vehicles, 'Vozila', '/vozila'), stat(c.rims, 'Felni na stanju', '/felne')),
     quick,
     dem && dem.rows.length ? h('div.card', { style: { borderLeft: '5px solid var(--ok)', cursor: 'pointer' }, onclick: () => go('/trazeno?status=AVAILABLE') },
-      h('b', { style: { color: 'var(--ok)', fontSize: '15px' } }, `📝 Kupci su tražili, a sada imamo: ${dem.rows.length}`), h('div.muted', 'Dodirnite da vidite koga treba nazvati')) : null,
+      h('b', { style: { color: 'var(--ok)', fontSize: '15px' } }, `Kupci su tražili, a sada imamo: ${dem.rows.length}`), h('div.muted', 'Dodirnite da vidite koga treba nazvati')) : null,
     h('div.grid2', w));
 });

@@ -17,7 +17,7 @@ export async function demandDialog(pre = {}) {
   const text = input('text', pre.text, { placeholder: 'npr. lijevi far, xenon' });
   const name = input('customer_name', pre.customer_name), phone = input('phone', pre.phone, { type: 'tel', inputmode: 'tel' });
   const note = textarea('note', pre.note, { rows: 2 });
-  return modal('📝 Kupac je tražio', [
+  return modal('Kupac je tražio', [
     h('div.grid', field('Vrsta dijela', typeC, { wide: true }), field('Kataloški broj', cat), field('Marka', makeC), field('Model', modelC, { wide: true }), field('Godište', year),
       field('Opis (ako nema vrste)', text, { full: true }), field('Ime kupca', name), field('Telefon', phone), field('Napomena', note, { full: true }))],
   [{ label: 'Odustani' }, { label: 'Zapiši', primary: true, onClick: async () => {
@@ -32,7 +32,7 @@ route('/trazeno', async (params, query, main) => {
   const res = h('div'); const tb = h('div');
   const load = async () => {
     setQuery(q);
-    clear(tb, tabs([['OPEN', 'Otvoreno'], ['AVAILABLE', '✔ Sad imamo!'], ['DONE', 'Riješeno'], ['ALL', 'Sve']], q.status, k => { q.status = k; load(); }));
+    clear(tb, tabs([['OPEN', 'Otvoreno'], ['AVAILABLE', 'Sad imamo!'], ['DONE', 'Riješeno'], ['ALL', 'Sve']], q.status, k => { q.status = k; load(); }));
     clear(res, loading());
     const d = await GET('/api/demand?' + qs(q));
     clear(res,
@@ -46,11 +46,11 @@ route('/trazeno', async (params, query, main) => {
             h('div.s', r.catalog_number ? h('span.code', r.catalog_number) : null, r.customer_name ? h('b', r.customer_name) : null, telLink(r.phone), h('span', fmtDT(r.created_date)), h('span', r.user_name || ''), badge(...ST[r.status])),
             r.note ? h('div.s', '💬 ' + r.note) : null,
             r.match_count ? h('div', { style: { marginTop: '6px', background: 'var(--okl)', padding: '6px 8px', borderRadius: '4px' } },
-              h('b', { style: { color: 'var(--ok)' } }, `✔ Sada imamo ${r.match_count}${r.match_count >= 5 ? '+' : ''}: `),
+              h('b', { style: { color: 'var(--ok)' } }, `Sada imamo ${r.match_count}${r.match_count >= 5 ? '+' : ''}: `),
               r.matches.map(m => h('a.chip', { href: '#/dijelovi/' + m.id, style: { margin: '2px' } }, m.internal_code + (m.location_code ? ' 📍' + m.location_code : '') + (m.price ? ' · ' + fmtMoney(m.price) : '')))) : null),
           h('div.rt',
-            r.status === 'OPEN' ? h('button.sm', { onclick: () => setSt('NOTIFIED') }, '📞 Javio sam') : null,
-            ['OPEN', 'NOTIFIED'].includes(r.status) ? h('button.sm.primary', { onclick: () => setSt('DONE') }, '✔ Riješeno') : null,
+            r.status === 'OPEN' ? h('button.sm', { onclick: () => setSt('NOTIFIED') }, 'Javio sam') : null,
+            ['OPEN', 'NOTIFIED'].includes(r.status) ? h('button.sm.primary', { onclick: () => setSt('DONE') }, 'Riješeno') : null,
             ['OPEN', 'NOTIFIED'].includes(r.status) ? h('button.sm.danger', { onclick: async () => { if (await confirmBox('Otkazati?')) setSt('CANCELED'); } }, '✖') : null,
             r.status === 'DONE' || r.status === 'CANCELED' ? h('button.sm', { onclick: () => setSt('OPEN') }, '↺') : null));
       }) : empty(q.status === 'AVAILABLE' ? 'Ništa od traženog još nije stiglo' : 'Nema zapisa'))));
@@ -58,7 +58,7 @@ route('/trazeno', async (params, query, main) => {
   const s = input('q', q.q, { type: 'search', placeholder: 'Traži: ime, telefon, kat. broj, opis' });
   let t; s.oninput = () => { clearTimeout(t); t = setTimeout(() => { q.q = s.value.trim(); load(); }, 400); };
   clear(main, h('div',
-    h('div.head', h('h1', '📝 Tražili, a nismo imali'), h('button.primary', { onclick: async () => { if (await demandDialog()) load(); } }, '+ Zapiši traženo')),
+    h('div.head', h('h1', 'Tražili, a nismo imali'), h('button.primary', { onclick: async () => { if (await demandDialog()) load(); } }, '+ Zapiši traženo')),
     h('div.card', h('p.muted', { style: { marginTop: 0 } }, 'Kad kupac traži dio koji nemate — zapišite ga ovdje. Kad se takav dio unese u program, pojavi se pod „✔ Sad imamo!” i na samom dijelu, da nazovete kupca.'), s),
     tb, res));
   load();

@@ -15,7 +15,7 @@ route('/magacin', async () => {
   }, 250); };
   return h('div',
     h('div.head', h('h1', 'Magacin'),
-      can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK') ? h('button.primary', { onclick: () => go('/premjestanje') }, '📦 Premještanje') : null,
+      can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK') ? h('button.primary', { onclick: () => go('/premjestanje') }, 'Premještanje') : null,
       can('ROLE_WHS_C') ? h('button', { onclick: async () => {
         const n = input('title', '');
         if (await modal('Novi magacin', [field('Naziv', n)], [{ label: 'Odustani' }, { label: 'Sačuvaj', primary: true, onClick: () => POST('/api/whs', { title: n.value }) }])) refresh();
@@ -67,8 +67,8 @@ route('/magacin/lokacija/:id', async ({ id }, query) => {
   const pathIds = (a.path || '').split('/').filter(Boolean);
   const crumbs = h('div.tree-path', h('a', { href: '#/magacin/m/' + a.whs_id }, a.whs_title), a.label.split(' / ').slice(1).map((c, i) => [' › ', h('a', { href: '#/magacin/lokacija/' + pathIds[i] }, c)]));
   const actions = toolbarN(3,
-    can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK') && a.parts_allowed ? h('button.primary', { onclick: () => go('/premjestanje?loc=' + encodeURIComponent(a.code_extended)) }, '📦 Stavi dijelove ovdje') : null,
-    can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK', 'ROLE_WHS_R') && a.parts_allowed ? h('button', { onclick: () => go('/inventura?loc=' + encodeURIComponent(a.code_extended)) }, '✅ Inventura') : null,
+    can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK') && a.parts_allowed ? h('button.primary', { onclick: () => go('/premjestanje?loc=' + encodeURIComponent(a.code_extended)) }, 'Stavi dijelove ovdje') : null,
+    can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK', 'ROLE_WHS_R') && a.parts_allowed ? h('button', { onclick: () => go('/inventura?loc=' + encodeURIComponent(a.code_extended)) }, 'Inventura') : null,
     can('ROLE_WHS_C', 'ROLE_WHS_U') && tp?.children?.length ? h('button', { onclick: async () => { if (await addAssetDialog(a.whs_id, a, tp.children)) reload(); } }, '+ Pod-lokacija') : null,
     can('ROLE_WHS_U', 'ROLE_WHS_CLERK') && a.move_allowed ? h('button', { onclick: async () => {
       const c = input('parent_code', '', { placeholder: 'npr. P120', style: { textTransform: 'uppercase' } });
@@ -78,10 +78,10 @@ route('/magacin/lokacija/:id', async ({ id }, query) => {
       const add = input('additional_code', a.additional_code, { maxlength: 3 });
       const l1 = check('ladder_first_level', a.ladder_first_level, 'Potrebne merdevine (1. nivo)'), l2 = check('ladder_second_level', a.ladder_second_level, 'Potrebne merdevine (2. nivo)'), fl = check('forklift', a.forklift, 'Potreban viljuškar');
       if (await modal('Izmjena ' + a.code_extended, [a.code_edit_allowed ? field('Dodatna oznaka', add) : null, l1, l2, fl], [{ label: 'Odustani' }, { label: 'Sačuvaj', primary: true, onClick: () => PUT('/api/assets/' + id, { additional_code: add.value, ladder_first_level: l1.querySelector('input').checked, ladder_second_level: l2.querySelector('input').checked, forklift: fl.querySelector('input').checked }) }])) reload();
-    } }, '✏️ Uredi') : null,
-    h('button', { onclick: () => printLabels([{ code: a.code_extended, title: a.label, sub: a.type_title }, ...a.children.map(c => ({ code: c.code_extended, title: a.label + ' / ' + c.code_extended, sub: c.type_title }))]) }, '🏷 Etikete'),
+    } }, 'Uredi') : null,
+    h('button', { onclick: () => printLabels([{ code: a.code_extended, title: a.label, sub: a.type_title }, ...a.children.map(c => ({ code: c.code_extended, title: a.label + ' / ' + c.code_extended, sub: c.type_title }))]) }, 'Etikete'),
     can('ROLE_WHS_D') ? h('button.danger', { onclick: async () => { if (await confirmBox('Obrisati lokaciju ' + a.code_extended + '?')) { await run(() => DEL('/api/assets/' + id), 'Obrisano'); history.back(); } } }, '🗑') : null);
-  const flags = [a.ladder_first_level ? '🪜 merdevine 1' : '', a.ladder_second_level ? '🪜 merdevine 2' : '', a.forklift ? '🚜 viljuškar' : ''].filter(Boolean).join(' · ');
+  const flags = [a.ladder_first_level ? 'merdevine 1' : '', a.ladder_second_level ? 'merdevine 2' : '', a.forklift ? 'viljuškar' : ''].filter(Boolean).join(' · ');
   return h('div',
     h('div.head', h('button.icon', { onclick: () => history.back() }, '←'), h('h1', a.code_extended + ' · ' + a.type_title)),
     crumbs, flags ? h('p.muted', flags) : null,
@@ -91,6 +91,7 @@ route('/magacin/lokacija/:id', async ({ id }, query) => {
       a.children.length ? h('label.check', h('input', { type: 'checkbox', checked: deep, onchange: e => go('/magacin/lokacija/' + id + (e.target.checked ? '?deep=1' : '')) }), 'uključi pod-lokacije') : null),
       h('div.list', a.parts.length ? a.parts.map(p => partItem(p)) : empty('Nema dijelova'))),
     a.rims.length ? h('div.card', h('h2', 'Felne'), h('div.chips', a.rims.map(r => h('a.chip', { href: '#/felne/' + r.id }, r.internal_code)))) : null,
+    a.tires?.length ? h('div.card', h('h2', 'Gume'), h('div.chips', a.tires.map(t => h('a.chip', { href: '#/gume/' + t.id }, `${t.internal_code} · ${t.width}/${t.profile} R${t.diameter}`)))) : null,
     a.history.length ? h('div.card', h('h2', 'Istorija premještanja'), h('table.tbl', h('tbody', a.history.map(x => h('tr', h('td', fmtDT(x.created_date)), h('td', '➡ ' + x.parent_code), h('td.muted', x.user_name)))))) : null);
 });
 
@@ -112,7 +113,7 @@ route('/premjestanje', async (params, query) => {
     if (!c) return (locInfo.textContent = '');
     const r = (await GET('/api/assets/find?code=' + encodeURIComponent(c))).filter(x => x.parts_allowed && x.code_extended.toUpperCase() === c);
     if (r.length === 1) { locId = r[0].id; locInfo.textContent = '✔ ' + r[0].label; locInfo.className = 'res-ok'; codeI.focus(); }
-    else { locInfo.textContent = r.length ? 'Kod nije jedinstven' : '✖ Lokacija ne postoji'; locInfo.className = 'res-err'; }
+    else { locInfo.textContent = r.length ? 'Kod nije jedinstven' : 'Lokacija ne postoji'; locInfo.className = 'res-err'; }
   };
   locI.addEventListener('change', checkLoc);
   locI.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); checkLoc(); } });

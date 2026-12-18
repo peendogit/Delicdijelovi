@@ -53,7 +53,7 @@ route('/lista', async (params, query, main) => {
       clear(body, list.length ? h('div.card.p0', h('div.scroll-x', h('table.tbl',
         h('thead', h('tr', h('th', 'Traženo'), h('th', 'Stanje'), h('th', ''), h('th', 'Šifra'), h('th', 'Naziv'), h('th', 'Lokacija'), h('th.n', 'Cijena'))),
         h('tbody', list.flatMap(r => {
-          const st = r.unsold ? badge(`✔ Ima ${r.unsold}`, 'green') : r.sold ? badge('Samo prodat', 'orange') : badge('✖ Nema', 'red');
+          const st = r.unsold ? badge(`Ima ${r.unsold}`, 'green') : r.sold ? badge('Samo prodat', 'orange') : badge('Nema', 'red');
           const extra = r.sold && !r.unsold && r.last_sold ? h('div.muted', 'zadnja prodaja ' + fmtDate(r.last_sold)) : null;
           const rows = r.rows.filter(p => p.status === 'UNSOLD');
           if (!rows.length) return [h('tr', h('td', h('b.code-in', r.input)), h('td', st, extra), h('td', { colspan: 5 }, ''))];
@@ -77,8 +77,8 @@ route('/lista', async (params, query, main) => {
         h('div.stat', { style: { borderLeftColor: 'var(--ok)' } }, h('b', d.found), h('span', 'Ima na stanju')),
         h('div.stat', { style: { borderLeftColor: 'var(--red)' } }, h('b', d.total - d.found), h('span', 'Nema'))),
       h('div.card', h('div.row', filt, h('div.grow'),
-        h('button', { onclick: async () => { await navigator.clipboard.writeText(textReport(false)); toast('Kopirano — zalijepite kupcu u Viber/WhatsApp'); } }, '📋 Kopiraj odgovor za kupca'),
-        h('button', { onclick: async () => { await navigator.clipboard.writeText(textReport(true)); toast('Kopirano (samo ono što ima)'); } }, '📋 Samo što ima'),
+        h('button', { onclick: async () => { await navigator.clipboard.writeText(textReport(false)); toast('Kopirano — zalijepite kupcu u Viber/WhatsApp'); } }, 'Kopiraj odgovor za kupca'),
+        h('button', { onclick: async () => { await navigator.clipboard.writeText(textReport(true)); toast('Kopirano (samo ono što ima)'); } }, 'Samo što ima'),
         can('ROLE_REQ_C') ? h('button.primary', { onclick: async () => {
           if (!selected.size) {
             // ako ništa nije štiklirano: po jedan (najnoviji) od svakog pronađenog broja
@@ -86,16 +86,16 @@ route('/lista', async (params, query, main) => {
           }
           if (!selected.size) return toast('Ništa nije pronađeno', 'err');
           if (await reqDialog([...selected])) toast('Nalog poslat magacinu');
-        } }, '📋 Nalog za pronađene') : null,
+        } }, 'Nalog za pronađene') : null,
         d.total - d.found ? h('button', { onclick: async () => {
           const miss = d.results.filter(r => !r.unsold).map(r => r.input);
           const name = input('n', ''), phone = input('p', '', { type: 'tel' });
           if (await modal(`Zapisati ${miss.length} brojeva kao traženo?`, [h('p.muted', miss.join(', ')), field('Ime kupca', name), field('Telefon', phone)], [{ label: 'Odustani' }, { label: 'Zapiši', primary: true, onClick: () => POST('/api/demand/bulk', { catalog_numbers: miss, customer_name: name.value, phone: phone.value }) }])) toast('Zapisano u „Tražili, nismo imali”');
-        } }, '📝 Zapiši što nema') : null,
+        } }, 'Zapiši što nema') : null,
         h('button', { onclick: () => {
           const ps = d.results.flatMap(r => r.rows.filter(p => p.status === 'UNSOLD' && (!selected.size || selected.has(p.id))));
           if (ps.length) printLabels(ps.map(p => ({ code: p.internal_code, title: p.title, sub: [p.catalog_number, p.location_code].filter(Boolean).join(' · ') })));
-        } }, '🏷 Etikete'))),
+        } }, 'Etikete'))),
       h('p.muted', 'Nalog: ako ništa nije štiklirano, šalje se po jedan komad od svakog pronađenog broja.'),
       body);
   };
@@ -103,9 +103,9 @@ route('/lista', async (params, query, main) => {
   clear(main, h('div',
     h('div.head', h('h1', 'Pretraga liste kataloških brojeva')),
     h('div.card', ta, h('div.row', { style: { marginTop: '8px' } }, info, h('div.grow'), partial,
-      h('button', { onclick: async () => { const n = await readCatalogFromPhoto(); if (n) { ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + n; upd(); } } }, '📷 Sa slike'),
+      h('button', { onclick: async () => { const n = await readCatalogFromPhoto(); if (n) { ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + n; upd(); } } }, 'Sa slike'),
       h('button', { onclick: () => { ta.value = ''; last = { text: '', partial: false, data: null }; upd(); clear(res); ta.focus(); } }, 'Očisti'),
-      h('button.primary', { onclick: search }, '🔍 Traži sve'))),
+      h('button.primary', { onclick: search }, 'Traži sve'))),
     res));
   if (last.data) draw(); else setTimeout(() => ta.focus(), 50);
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) search(); });

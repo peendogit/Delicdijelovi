@@ -3,6 +3,7 @@ import './modules/dashboard.js';
 import './modules/parts.js';
 import './modules/vehicles.js';
 import './modules/rims.js';
+import './modules/tires.js';
 import './modules/whs.js';
 import './modules/req.js';
 import './modules/users.js';
@@ -15,6 +16,37 @@ import './modules/demand.js';
 import './modules/sales.js';
 
 const app = $('#app');
+
+// Ikonice (tanke linije, 20px)
+const S = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {
+  '/': S('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
+  '/dijelovi': S('<path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L4 17l3 3 5.5-5.5a4 4 0 0 0 5.2-5.2l-2.4 2.4-2.6-.4-.4-2.6z"/>'),
+  '/trazeno': S('<path d="M4 5h16M4 10h10M4 15h7"/><circle cx="17" cy="16" r="3"/><path d="M19.2 18.2L21 20"/>'),
+  '/lista': S('<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".8"/><circle cx="4" cy="12" r=".8"/><circle cx="4" cy="18" r=".8"/>'),
+  '/cijene': S('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>'),
+  '/prodaja': S('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
+  '/posiljke': S('<path d="M2 7h11v9H2z"/><path d="M13 10h4l4 4v2h-8z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>'),
+  '/kupci': S('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
+  '/nalozi': S('<path d="M8 4h8v3H8z"/><path d="M6 5H5v16h14V5h-1"/><path d="M9 12l2 2 4-4"/>'),
+  '/vozila': S('<path d="M3 16v-4l2-5h14l2 5v4z"/><path d="M3 12h18"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/>'),
+  '/kalkulator': S('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h1M12 12h1M16 12h0M8 16h1M12 16h1M16 16h0"/>'),
+  '/felne': S('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21"/>'),
+  '/gume': S('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'),
+  '/magacin': S('<path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-8h10v8M7 17h10"/>'),
+  '/premjestanje': S('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'),
+  '/inventura': S('<path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/><path d="M8 12l3 3 5-6"/>'),
+  '/analitika': S('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),
+  '/korisnici': S('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5 6.5-5s5.7 1.5 6.5 5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.5 5"/>'),
+  '/admin': S('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  '/profil': S('<circle cx="12" cy="9" r="3.5"/><circle cx="12" cy="12" r="9"/><path d="M6.5 19c1.2-2.3 3.1-3.5 5.5-3.5s4.3 1.2 5.5 3.5"/>'),
+  install: S('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3"/>'),
+  logout: S('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>'),
+  menu: S('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  scan: S('<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>'),
+};
+const ic = k => h('span', { html: IC[k] || '' });
+
 
 const NAV = [
   ['/', '🏠', 'Početna', () => true],
@@ -29,6 +61,7 @@ const NAV = [
   ['/vozila', '🚗', 'Vozila (donori)', () => can('ROLE_VEH_R', 'ROLE_VEH')],
   ['/kalkulator', '🧮', 'Kalkulator otkupa', () => can('ROLE_ANL', 'ROLE_VEH_C', 'ROLE_VEH_U')],
   ['/felne', '⚙️', 'Felne', () => can('ROLE_RIMS_R', 'ROLE_RIMS')],
+  ['/gume', '', 'Gume', () => can('ROLE_RIMS_R', 'ROLE_RIMS')],
   ['/magacin', '🏬', 'Magacin', () => can('ROLE_WHS_R', 'ROLE_WHS', 'ROLE_WHS_CLERK', 'ROLE_SP_LOC_U')],
   ['/premjestanje', '📦', 'Premještanje', () => can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK')],
   ['/inventura', '✅', 'Inventura', () => can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK', 'ROLE_WHS_R')],
@@ -50,7 +83,7 @@ function loginView() {
     catch (x) { err.textContent = x.message; }
   };
   clear(app, h('div.login', h('form.card', { onsubmit: submit },
-    h('div.brand', h('b', 'DELIĆ'), h('div.muted', { style: { marginTop: '6px' } }, 'Auto otpad — dijelovi')),
+    h('div.brand', h('b', 'Delić'), h('div.muted', { style: { marginTop: '6px' } }, 'Prijava u program za otpad')),
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } }, u, p, err, h('button.primary', { type: 'submit' }, 'Prijava')))));
   setTimeout(() => u.focus(), 50);
 }
@@ -63,7 +96,7 @@ function buildShell() {
   const res = h('div.combo-list');
   const sInp = h('input', { placeholder: 'Šifra dijela, kataloški broj, P123, broj naloga…', autocomplete: 'off' });
   let t, results = [];
-  const openRes = r => { res.style.display = 'none'; sInp.value = ''; sInp.blur(); go({ part: '/dijelovi/', rims: '/felne/', vehicle: '/vozila/', req: '/nalozi/', asset: '/magacin/lokacija/' }[r.kind] + r.id); };
+  const openRes = r => { res.style.display = 'none'; sInp.value = ''; sInp.blur(); go({ part: '/dijelovi/', rims: '/felne/', tire: '/gume/', vehicle: '/vozila/', req: '/nalozi/', asset: '/magacin/lokacija/' }[r.kind] + r.id); };
   sInp.addEventListener('input', () => {
     clearTimeout(t);
     t = setTimeout(async () => {
@@ -79,14 +112,14 @@ function buildShell() {
     if (e.key === 'Enter') { e.preventDefault(); if (results.length === 1) openRes(results[0]); else { res.style.display = 'none'; go('/dijelovi?q=' + encodeURIComponent(sInp.value.trim())); sInp.value = ''; } }
   });
   sInp.addEventListener('blur', () => setTimeout(() => (res.style.display = 'none'), 150));
-  const burger = h('button.burger', { onclick: () => side.classList.toggle('open') }, '☰');
-  const scanBtn = canScan() ? h('button.burger', { style: { display: 'block' }, title: 'Skeniraj', onclick: async () => {
+  const burger = h('button.burger', { 'aria-label': 'Meni', onclick: () => side.classList.toggle('open'), html: IC.menu });
+  const scanBtn = canScan() ? h('button.burger', { style: { display: 'block' }, title: 'Skeniraj', 'aria-label': 'Skeniraj', html: IC.scan, onclick: async () => {
     const c = await scanBarcode(); if (!c) return;
     const r = await GET('/api/search?q=' + encodeURIComponent(c));
     if (r.length) openRes(r[0]); else toast('Nije pronađeno: ' + c, 'err');
-  } }, '📷') : null;
-  const top = h('header.top', burger, h('a.logo', { href: '#/' }, h('b', 'D'), 'DELIĆ', h('small', 'katalog dijelova')), h('div.srch', sInp, res), scanBtn,
-    h('span.me', { onclick: () => go('/profil') }, state.user.full_name));
+  } }) : null;
+  const top = h('header.top', burger, h('a.logo', { href: '#/' }, h('b', 'D'), 'Delić'), h('div.srch', sInp, res), scanBtn,
+    h('span.me', { 'data-ini': (state.user.full_name || '?').split(' ').map(w => w[0]).slice(0, 2).join(''), onclick: () => go('/profil') }, state.user.full_name));
   clear(app, top, h('div.layout', side, main), bnav);
   side.addEventListener('click', e => { if (e.target.closest('a')) side.classList.remove('open'); });
   shell = { side, bnav, main };
@@ -95,11 +128,11 @@ function buildShell() {
 function renderNav() {
   const path = '/' + ((location.hash.slice(2) || '').split(/[/?]/)[0] || '');
   const items = NAV.filter(n => n[0] === 'sep' || n[3]());
-  clear(shell.side, items.map(n => n[0] === 'sep' ? h('div.sep') : h('a' + (n[0] === path ? '.act' : ''), { href: '#' + n[0] }, h('span', n[1]), n[2])),
-    !isStandalone() ? h('a', { href: '#', onclick: e => { e.preventDefault(); installApp(); } }, h('span', '📲'), 'Instaliraj aplikaciju') : null,
-    h('div.sep'), h('a', { href: '#', onclick: async e => { e.preventDefault(); await POST('/api/auth/logout'); state.user = null; loginView(); } }, h('span', '🚪'), 'Odjava'));
-  clear(shell.bnav, BNAV.map(p => NAV.find(n => n[0] === p)).filter(n => n && n[3]()).map(n => h('a' + (n[0] === path ? '.act' : ''), { href: '#' + n[0] }, h('span', n[1]), n[2].split(' ')[0])),
-    h('a', { href: '#', onclick: e => { e.preventDefault(); shell.side.classList.toggle('open'); } }, h('span', '☰'), 'Meni'));
+  clear(shell.side, items.map(n => n[0] === 'sep' ? h('div.sep') : h('a' + (n[0] === path ? '.act' : ''), { href: '#' + n[0] }, ic(n[0]), n[2])),
+    !isStandalone() ? h('a', { href: '#', onclick: e => { e.preventDefault(); installApp(); } }, ic('install'), 'Instaliraj aplikaciju') : null,
+    h('div.sep'), h('a', { href: '#', onclick: async e => { e.preventDefault(); await POST('/api/auth/logout'); state.user = null; loginView(); } }, ic('logout'), 'Odjava'));
+  clear(shell.bnav, BNAV.map(p => NAV.find(n => n[0] === p)).filter(n => n && n[3]()).map(n => h('a' + (n[0] === path ? '.act' : ''), { href: '#' + n[0] }, ic(n[0]), n[2].split(' ')[0])),
+    h('a', { href: '#', onclick: e => { e.preventDefault(); shell.side.classList.toggle('open'); } }, ic('menu'), 'Meni'));
 }
 
 async function render(opts = {}) {

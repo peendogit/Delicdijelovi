@@ -6,7 +6,7 @@ async function closeDialog(r) {
   const pf = field('Prodajna cijena', price); pf.style.display = 'none';
   sell.querySelector('input').onchange = e => (pf.style.display = e.target.checked ? '' : 'none');
   return modal('Zatvori nalog #' + r.the_number, [h('p', 'Dio je donesen na pult — premješta se na lokaciju za izdavanje.'), can('ROLE_SP_SALE') ? sell : null, pf], [{ label: 'Odustani' }, {
-    label: '✔ Zatvori', primary: true, onClick: () => POST(`/api/req/${r.id}/close`, { sell: sell.querySelector('input').checked, price: price.value }),
+    label: 'Zatvori', primary: true, onClick: () => POST(`/api/req/${r.id}/close`, { sell: sell.querySelector('input').checked, price: price.value }),
   }]);
 }
 
@@ -21,8 +21,8 @@ function reqCard(r, reload) {
       r.description ? h('div.s', { style: { color: 'var(--tx)' } }, '💬 ' + r.description) : null,
       r.location_label && active ? h('div.s', r.location_label) : null),
     h('div.rt', reqBadge(r.status),
-      active && can('ROLE_REQ_ST', 'ROLE_WHS_CLERK') && r.status === 'NEW' ? h('button.sm', { onclick: () => run(() => POST(`/api/req/${r.id}/prepare`), 'Preuzeto').then(reload) }, '✋ Preuzmi') : null,
-      active && can('ROLE_REQ_ST', 'ROLE_WHS_CLERK') ? h('button.sm.primary', { onclick: async () => { if (await closeDialog(r)) reload(); } }, '✔ Donesen') : null));
+      active && can('ROLE_REQ_ST', 'ROLE_WHS_CLERK') && r.status === 'NEW' ? h('button.sm', { onclick: () => run(() => POST(`/api/req/${r.id}/prepare`), 'Preuzeto').then(reload) }, 'Preuzmi') : null,
+      active && can('ROLE_REQ_ST', 'ROLE_WHS_CLERK') ? h('button.sm.primary', { onclick: async () => { if (await closeDialog(r)) reload(); } }, 'Donesen') : null));
 }
 
 route('/nalozi', async (params, query, main) => {
@@ -58,14 +58,14 @@ route('/nalozi/:id', async ({ id }) => {
   return h('div',
     h('div.head', h('button.icon', { onclick: () => history.back() }, '←'), h('h1', 'Nalog #' + r.the_number), reqBadge(r.status)),
     toolbarN(2,
-      active && r.status === 'NEW' && can('ROLE_REQ_ST', 'ROLE_WHS_CLERK') ? h('button', { onclick: () => run(() => POST(`/api/req/${id}/prepare`), 'Preuzeto').then(reload) }, '✋ Preuzmi') : null,
-      active && can('ROLE_REQ_ST', 'ROLE_WHS_CLERK') ? h('button.primary', { onclick: async () => { if (await closeDialog(r)) reload(); } }, '✔ Donesen / zatvori') : null,
+      active && r.status === 'NEW' && can('ROLE_REQ_ST', 'ROLE_WHS_CLERK') ? h('button', { onclick: () => run(() => POST(`/api/req/${id}/prepare`), 'Preuzeto').then(reload) }, 'Preuzmi') : null,
+      active && can('ROLE_REQ_ST', 'ROLE_WHS_CLERK') ? h('button.primary', { onclick: async () => { if (await closeDialog(r)) reload(); } }, 'Donesen / zatvori') : null,
       !active && can('ROLE_REQ_ST') ? h('button', { onclick: () => run(() => POST(`/api/req/${id}/reopen`), 'Ponovo otvoren').then(reload) }, '↺ Ponovo otvori') : null,
       active && can('ROLE_REQ_U', 'ROLE_REQ_C') ? h('button', { onclick: async () => {
         const d = textarea('description', r.description), u = check('urgent', r.urgent, 'Hitno'), s = check('shipment', r.shipment, 'Za slanje');
         if (await modal('Izmjena naloga', [u, s, field('Napomena', d)], [{ label: 'Odustani' }, { label: 'Sačuvaj', primary: true, onClick: () => PUT('/api/req/' + id, { description: d.value, urgent: u.querySelector('input').checked, shipment: s.querySelector('input').checked }) }])) reload();
-      } }, '✏️ Uredi') : null,
-      active && can('ROLE_REQ_U', 'ROLE_REQ_C') ? h('button.danger', { onclick: async () => { if (await confirmBox('Otkazati nalog #' + r.the_number + '?')) { await run(() => DEL('/api/req/' + id), 'Nalog otkazan'); go('/nalozi'); } } }, '✖ Otkaži nalog') : null),
+      } }, 'Uredi') : null,
+      active && can('ROLE_REQ_U', 'ROLE_REQ_C') ? h('button.danger', { onclick: async () => { if (await confirmBox('Otkazati nalog #' + r.the_number + '?')) { await run(() => DEL('/api/req/' + id), 'Nalog otkazan'); go('/nalozi'); } } }, 'Otkaži nalog') : null),
     h('div.card', h('div.row', { style: { alignItems: 'flex-start' } }, h('img', { src: img(r.image_id), style: { width: '120px', height: '120px', objectFit: 'cover', borderRadius: '10px' } }),
       h('div.grow', kv([
         ['Dio', r.part_id ? h('a', { href: '#/dijelovi/' + r.part_id }, h('span.code', r.part_code), ' ', r.part_title) : r.rims_id ? h('a', { href: '#/felne/' + r.rims_id }, 'Felne ' + r.rims_code) : null],

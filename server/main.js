@@ -12,6 +12,7 @@ import './routes/lookups.js';
 import './routes/parts.js';
 import './routes/vehicles.js';
 import './routes/rims.js';
+import './routes/tires.js';
 import './routes/whs.js';
 import './routes/req.js';
 import './routes/users.js';

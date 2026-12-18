@@ -9,7 +9,7 @@ export async function shareDialog(p) {
   const phone = input('phone', '', { type: 'tel', inputmode: 'tel', placeholder: 'npr. 065 123 456 (opciono)' });
   const intl = () => { const d = phone.value.replace(/\D/g, ''); return d ? (d.startsWith('387') ? d : '387' + d.replace(/^0/, '')) : ''; };
   const n = Math.min(p.images?.length || 0, 6);
-  return modal('📤 Pošalji kupcu', [
+  return modal('Pošalji kupcu', [
     field('Poruka', ta), field('Broj kupca (za direktno slanje)', phone),
     h('div.sheet-list',
       navigator.share ? h('button.primary', { onclick: async () => {
@@ -23,11 +23,11 @@ export async function shareDialog(p) {
           if (files.length && navigator.canShare?.({ files })) data.files = files;
           await navigator.share(data);
         } catch (e) { if (e.name !== 'AbortError') toast('Dijeljenje nije uspjelo: ' + e.message, 'err'); }
-      } }, `📤 Podijeli${n ? ` sa ${n} slika` : ''} (Viber, WhatsApp…)`) : null,
-      h('button', { onclick: () => window.open(`https://wa.me/${intl()}?text=${encodeURIComponent(ta.value)}`) }, '🟢 WhatsApp (tekst i link)'),
-      h('button', { onclick: () => { location.href = intl() ? `viber://chat?number=%2B${intl()}` : `viber://forward?text=${encodeURIComponent(ta.value)}`; navigator.clipboard?.writeText(ta.value); if (intl()) toast('Tekst kopiran — zalijepite u Viber'); } }, '🟣 Viber'),
-      h('button', { onclick: async () => { await navigator.clipboard.writeText(ta.value); toast('Kopirano'); } }, '📋 Kopiraj tekst'),
-      h('button', { onclick: () => window.open(link) }, '🔗 Otvori javnu stranicu dijela')),
+      } }, `Podijeli${n ? ` sa ${n} slika` : ''} (Viber, WhatsApp…)`) : null,
+      h('button', { onclick: () => window.open(`https://wa.me/${intl()}?text=${encodeURIComponent(ta.value)}`) }, 'WhatsApp (tekst i link)'),
+      h('button', { onclick: () => { location.href = intl() ? `viber://chat?number=%2B${intl()}` : `viber://forward?text=${encodeURIComponent(ta.value)}`; navigator.clipboard?.writeText(ta.value); if (intl()) toast('Tekst kopiran — zalijepite u Viber'); } }, 'Viber'),
+      h('button', { onclick: async () => { await navigator.clipboard.writeText(ta.value); toast('Kopirano'); } }, 'Kopiraj tekst'),
+      h('button', { onclick: () => window.open(link) }, 'Otvori javnu stranicu dijela')),
     h('p.muted', 'Javna stranica pokazuje slike, cijenu i dugmad za poziv/Viber/WhatsApp; kad se dio proda, piše da više nije dostupan.'),
   ], [{ label: 'Zatvori' }]);
 }

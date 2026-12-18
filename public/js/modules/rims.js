@@ -37,7 +37,7 @@ route('/felne/:id', async ({ id }, query) => {
   const act = async fn => { if (await fn()) reload(); };
   let tab = 'loc'; const tb = h('div');
   const renderTab = () => clear(tb, tabs([['loc', 'Lokacije'], ['sale', 'Prodaja'], ['req', 'Nalozi']], tab, k => { tab = k; renderTab(); }), {
-    loc: () => r.location_history.length ? h('table.tbl', h('tbody', r.location_history.map(x => h('tr', h('td', fmtDT(x.created_date)), h('td', x.action === 'IN' ? '➡ U' : '⬅ Iz'), h('td', x.code), h('td.muted', x.user_name))))) : empty(),
+    loc: () => r.location_history.length ? h('table.tbl', h('tbody', r.location_history.map(x => h('tr', h('td', fmtDT(x.created_date)), h('td', x.action === 'IN' ? 'U' : '⬅ Iz'), h('td', x.code), h('td.muted', x.user_name))))) : empty(),
     sale: () => r.sale_history.length ? h('table.tbl', h('tbody', r.sale_history.map(x => h('tr', h('td', fmtDT(x.created_date)), h('td', x.status === 'SOLD' ? badge('Prodaja', 'green') : badge('Povrat', 'red')), h('td.n', fmtMoney(x.the_price)), h('td.muted', x.user_name))))) : empty(),
     req: () => r.requests.length ? h('table.tbl', h('tbody', r.requests.map(x => h('tr.click', { onclick: () => go('/nalozi/' + x.id) }, h('td', '#' + x.the_number), h('td', reqBadge(x.status)), h('td', fmtDT(x.created_date)))))) : empty(),
   }[tab]());
@@ -45,13 +45,13 @@ route('/felne/:id', async ({ id }, query) => {
   return h('div',
     h('div.head', h('button.icon', { onclick: () => history.back() }, '←'), h('h1', r.internal_code + ' · ' + r.title)),
     toolbarN(4,
-      can('ROLE_RIMS_U') ? h('button', { onclick: () => go(`/felne/${id}/uredi`) }, '✏️ Uredi') : null,
-      !sold && can('ROLE_RIMS_U', 'ROLE_WHS_CLERK', 'ROLE_SP_LOC_U') ? h('button', { onclick: () => act(() => moveDialog('rims', id)) }, '📍 Premjesti') : null,
-      !sold && can('ROLE_REQ_C') ? h('button', { onclick: () => act(() => reqDialog([], [id])) }, '📋 Nalog') : null,
-      !sold && can('ROLE_SP_SALE', 'ROLE_RIMS_U') ? h('button.primary', { onclick: () => act(() => sellDialog('rims', r)) }, '💰 Prodaj') : null,
+      can('ROLE_RIMS_U') ? h('button', { onclick: () => go(`/felne/${id}/uredi`) }, 'Uredi') : null,
+      !sold && can('ROLE_RIMS_U', 'ROLE_WHS_CLERK', 'ROLE_SP_LOC_U') ? h('button', { onclick: () => act(() => moveDialog('rims', id)) }, 'Premjesti') : null,
+      !sold && can('ROLE_REQ_C') ? h('button', { onclick: () => act(() => reqDialog([], [id])) }, 'Nalog') : null,
+      !sold && can('ROLE_SP_SALE', 'ROLE_RIMS_U') ? h('button.primary', { onclick: () => act(() => sellDialog('rims', r)) }, 'Prodaj') : null,
       sold && can('ROLE_SP_SALE', 'ROLE_RIMS_U') ? h('button.primary', { onclick: () => act(() => returnDialog('rims', r)) }, '↩ Povrat') : null,
-      h('button', { onclick: () => printLabels([{ code: r.internal_code, title: r.title, sub: r.location_code }]) }, '🏷 Štampaj etiketu'),
-      can('ROLE_RIMS_U', 'ROLE_RIMS_D') ? h('button.danger', { onclick: async () => { if (await confirmBox('Obrisati felne ' + r.internal_code + '?')) { await run(() => DEL('/api/rims/' + id), 'Obrisano'); go('/felne'); } } }, '🗑 Obriši felne') : null),
+      h('button', { onclick: () => printLabels([{ code: r.internal_code, title: r.title, sub: r.location_code }]) }, 'Štampaj etiketu'),
+      can('ROLE_RIMS_U', 'ROLE_RIMS_D') ? h('button.danger', { onclick: async () => { if (await confirmBox('Obrisati felne ' + r.internal_code + '?')) { await run(() => DEL('/api/rims/' + id), 'Obrisano'); go('/felne'); } } }, 'Obriši felne') : null),
     h('div.grid2', h('div.card', gallery(r.images, { type: 'RIMS', objectId: id, canEdit: can('ROLE_RIMS_U', 'ROLE_RIMS_C', 'ROLE_USR_LIB_UP'), onChange: reload })),
       h('div.card', kv([['Šifra', h('span.code', r.internal_code)], ['Status', statusBadge(r.status)], ['Cijena', r.price ? h('span.price', fmtMoney(r.price, r.currency_id)) : 'nije unesena'],
         ['Lokacija', r.location_id ? h('a', { href: '#/magacin/lokacija/' + r.location_id }, r.location_label) : '—'],
@@ -87,6 +87,6 @@ async function rimsForm(r, query) {
     h('input', { type: 'hidden', name: 'vehicle_id', value: r.vehicle_id || '' }),
     field('Napomena', textarea('note', r.note), { full: true })),
     h('div.sticky-actions', h('button', { type: 'button', onclick: () => history.back() }, 'Odustani'),
-      h('button.primary', { type: 'button', onclick: async () => { const x = await run(() => (isNew ? POST('/api/rims', formData(form)) : PUT('/api/rims/' + r.id, formData(form))), 'Sačuvano'); go('/felne/' + x.id); } }, '💾 Sačuvaj')));
+      h('button.primary', { type: 'button', onclick: async () => { const x = await run(() => (isNew ? POST('/api/rims', formData(form)) : PUT('/api/rims/' + r.id, formData(form))), 'Sačuvano'); go('/felne/' + x.id); } }, 'Sačuvaj')));
   return h('div', h('div.head', h('button.icon', { onclick: () => history.back() }, '←'), h('h1', isNew ? 'Nove felne' : 'Izmjena felni ' + r.internal_code)), form);
 }

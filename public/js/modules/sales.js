@@ -27,7 +27,7 @@ function customerFields() {
       box.style.display = rows.length ? 'block' : 'none';
     }, 250);
   };
-  const pick = c => { chosen = c; name.value = c.name || ''; phone.value = c.phone || ''; city.value = c.city || ''; address.value = c.address || ''; box.style.display = 'none'; info.textContent = `✔ Postojeći kupac${c.docs ? ` — ${c.docs} kupovina, ukupno ${fmtMoney(c.spent)}` : ''}`; };
+  const pick = c => { chosen = c; name.value = c.name || ''; phone.value = c.phone || ''; city.value = c.city || ''; address.value = c.address || ''; box.style.display = 'none'; info.textContent = `Postojeći kupac${c.docs ? ` — ${c.docs} kupovina, ukupno ${fmtMoney(c.spent)}` : ''}`; };
   name.addEventListener('input', () => suggest(name)); phone.addEventListener('input', () => suggest(phone));
   for (const x of [name, phone]) x.addEventListener('blur', () => setTimeout(() => (box.style.display = 'none'), 150));
   const el = h('div', h('div.grid', h('div.field', h('span', 'Kupac'), h('div.combo', name, box)), field('Telefon', phone), field('Mjesto', city), field('Adresa', address)), info);
@@ -47,7 +47,7 @@ export async function saleDialog(items, opts = {}) {
     h('td', { style: { width: '30px' } }, items.length > 1 ? h('button.sm', { onclick: () => { items.splice(k, 1); drawItems(); recalc(); } }, '✕') : ''))))));
   const cust = customerFields();
   const pay = select('payment', 'CASH', PAY, { empty: false });
-  const shipChk = check('ship', false, '📦 Šalje se brzom poštom');
+  const shipChk = check('ship', false, 'Šalje se brzom poštom');
   const courier = select('courier', 'Euro Express', COURIERS.map(c => ({ value: c, label: c })), { empty: false });
   const tracking = input('tracking', '', { placeholder: 'broj pošiljke (može i kasnije)' });
   let codTouched = false;
@@ -57,11 +57,11 @@ export async function saleDialog(items, opts = {}) {
   shipChk.querySelector('input').onchange = e => { shipBox.style.display = e.target.checked ? 'grid' : 'none'; if (e.target.checked && pay.value === 'CASH') pay.value = 'COD'; };
   const note = textarea('note', '', { rows: 2, placeholder: 'Napomena (opciono)' });
   drawItems(); recalc();
-  const res = await modal(`💰 Prodaja (${items.length} ${items.length === 1 ? 'stavka' : 'stavki'})`, [
+  const res = await modal(`Prodaja (${items.length} ${items.length === 1 ? 'stavka' : 'stavki'})`, [
     list, h('div.row', h('span.grow', 'Ukupno:'), totalEl),
     h('div.sect', 'Kupac (opciono, potrebno za slanje i garanciju)'), cust,
     h('div.sect', 'Plaćanje i slanje'), field('Način plaćanja', pay), shipChk, shipBox, note,
-  ], [{ label: 'Odustani' }, { label: '💰 Prodaj', primary: true, onClick: async () => {
+  ], [{ label: 'Odustani' }, { label: 'Prodaj', primary: true, onClick: async () => {
     const ship = shipChk.querySelector('input').checked;
     const c = cust.value();
     if (ship && !c) throw new Error('Za slanje upišite kupca (ime i telefon)');
@@ -71,7 +71,7 @@ export async function saleDialog(items, opts = {}) {
   } }]);
   if (!res) return null;
   toast(`Prodato — otpremnica ${res.number}, ${fmtMoney(res.total)}`);
-  if (await modal('Prodato ✔', [h('p', `Otpremnica br. ${res.number} · ${fmtMoney(res.total)}`)], [{ label: 'Zatvori' }, { label: '🖨 Štampaj otpremnicu', primary: true, value: true }])) printDoc(res.doc_id);
+  if (await modal('Prodato ✔', [h('p', `Otpremnica br. ${res.number} · ${fmtMoney(res.total)}`)], [{ label: 'Zatvori' }, { label: 'Štampaj otpremnicu', primary: true, value: true }])) printDoc(res.doc_id);
   return res;
 }
 
@@ -105,7 +105,7 @@ export async function warrantyInfo(kind, id) {
   if (!s?.sale) return null;
   const who = s.doc ? `Otpremnica ${s.doc.number}/${s.doc.year}${s.doc.customer_name ? ' · ' + s.doc.customer_name : ''}${s.doc.customer_phone ? ' · ' + s.doc.customer_phone : ''}` : '';
   return h('div', { style: { padding: '8px 10px', borderRadius: '4px', background: s.in_warranty ? 'var(--okl)' : 'var(--redl)', borderLeft: `4px solid ${s.in_warranty ? 'var(--ok)' : 'var(--red)'}` } },
-    h('b', s.in_warranty ? `✔ U garanciji (još ${s.days_left} ${s.days_left === 1 ? 'dan' : 'dana'})` : `✖ Garancija istekla (prije ${s.days_since - s.warranty_days} dana)`),
+    h('b', s.in_warranty ? `U garanciji (još ${s.days_left} ${s.days_left === 1 ? 'dan' : 'dana'})` : `Garancija istekla (prije ${s.days_since - s.warranty_days} dana)`),
     h('div.muted', `Prodato ${fmtDate(s.sale.created_date)} za ${fmtMoney(s.sale.the_price)}. ${who}`));
 }
 
@@ -127,7 +127,7 @@ route('/prodaja', async (params, query, main) => {
   const f = input('from', q.from, { type: 'date' }), tt = input('to', q.to, { type: 'date' });
   f.onchange = () => { q.from = f.value; load(); }; tt.onchange = () => { q.to = tt.value; load(); };
   const p = select('payment', q.payment, PAY, { placeholder: 'Svi načini plaćanja' }); p.onchange = () => { q.payment = p.value; load(); };
-  clear(main, h('div', h('div.head', h('h1', '🧾 Prodaja — otpremnice'), h('button', { onclick: () => go('/kupci') }, '👤 Kupci'), h('button', { onclick: () => go('/posiljke') }, '📦 Pošiljke')),
+  clear(main, h('div', h('div.head', h('h1', 'Prodaja — otpremnice'), h('button', { onclick: () => go('/kupci') }, 'Kupci'), h('button', { onclick: () => go('/posiljke') }, 'Pošiljke')),
     h('div.card', h('div.filters', { style: { marginTop: 0 } }, s, field('Od', f), field('Do', tt), p), h('p.muted', { style: { marginBottom: 0 } }, 'Prodaja sa kupcem i otpremnicom ide preko dugmeta „Prodaj” na dijelu ili „Prodaj izabrane” u katalogu.')), res));
   load();
 });
@@ -158,7 +158,7 @@ route('/kupci', async (params, query, main) => {
   };
   const s = input('q', '', { type: 'search', placeholder: 'Ime, telefon ili mjesto' });
   let t; s.oninput = () => { clearTimeout(t); t = setTimeout(() => load(s.value.trim()), 300); };
-  clear(main, h('div', h('div.head', h('h1', '👤 Kupci')), h('div.card', s), res));
+  clear(main, h('div', h('div.head', h('h1', 'Kupci')), h('div.card', s), res));
   load('');
 });
 route('/kupci/:id', async ({ id }) => {
@@ -166,7 +166,7 @@ route('/kupci/:id', async ({ id }) => {
   const spent = c.docs.filter(d => d.status === 'OK').reduce((s, d) => s + d.total, 0);
   return h('div',
     h('div.art-head', h('button.icon', { onclick: () => history.back() }, '←'), h('div.ttl', h('h1', c.name || '—'), h('div.muted', [c.phone, c.city, c.address].filter(Boolean).join(' · '))),
-      c.phone ? h('a.chip', { href: 'tel:' + c.phone.replace(/[^\d+]/g, '') }, '📞 Pozovi') : null,
+      c.phone ? h('a.chip', { href: 'tel:' + c.phone.replace(/[^\d+]/g, '') }, 'Pozovi') : null,
       h('button', { onclick: async () => {
         const n = input('name', c.name), p = input('phone', c.phone), ci = input('city', c.city), a = input('address', c.address), no = textarea('note', c.note);
         if (await modal('Izmjena kupca', [field('Ime', n), field('Telefon', p), field('Mjesto', ci), field('Adresa', a), field('Napomena', no)], [{ label: 'Odustani' }, { label: 'Sačuvaj', primary: true, onClick: () => PUT('/api/customers/' + id, { name: n.value, phone: p.value, city: ci.value, address: a.value, note: no.value }) }])) refresh();
@@ -189,7 +189,7 @@ route('/posiljke', async (params, query, main) => {
   };
   const load = async () => {
     setQuery({ tab }); sel.clear();
-    clear(tb, tabs([['PREP', '📦 Za slanje'], ['SENT', '🚚 Poslano'], ['COD', '💵 Pouzeće za naplatu'], ['ALL', 'Sve']], tab, k => { tab = k; load(); }));
+    clear(tb, tabs([['PREP', 'Za slanje'], ['SENT', 'Poslano'], ['COD', 'Pouzeće za naplatu'], ['ALL', 'Sve']], tab, k => { tab = k; load(); }));
     clear(res, loading());
     const d = await GET('/api/shipments?tab=' + tab);
     const s = d.stats;
@@ -201,9 +201,9 @@ route('/posiljke', async (params, query, main) => {
           const tr = input('t', ''); const co = select('c', 'Euro Express', COURIERS.map(c => ({ value: c, label: c })), { empty: false });
           if (sel.size && await modal('Poslano', [field('Kurir', co), field('Broj pošiljke (ako je jedna)', tr)], [{ label: 'Odustani' }, { label: 'Poslano', primary: true, value: true }])) act('sent', { tracking: sel.size === 1 ? tr.value : null, courier: co.value });
           else if (!sel.size) toast('Izaberite pošiljke', 'err');
-        } }, '🚚 Označi kao poslano') : null,
-        ['SENT', 'COD', 'ALL'].includes(tab) ? h('button', { onclick: () => act('delivered') }, '✔ Isporučeno') : null,
-        ['SENT', 'COD', 'ALL'].includes(tab) ? h('button.primary', { onclick: () => act('paid') }, '💵 Novac od pouzeća stigao') : null,
+        } }, 'Označi kao poslano') : null,
+        ['SENT', 'COD', 'ALL'].includes(tab) ? h('button', { onclick: () => act('delivered') }, 'Isporučeno') : null,
+        ['SENT', 'COD', 'ALL'].includes(tab) ? h('button.primary', { onclick: () => act('paid') }, 'Novac od pouzeća stigao') : null,
         tab !== 'PREP' ? h('button.danger', { onclick: () => act('returned') }, '↩ Vraćeno') : null)),
       h('div.card.p0', h('div.scroll-x', h('table.tbl', h('thead', h('tr', h('th', ''), h('th', 'Otpremnica'), h('th', 'Kupac'), h('th', 'Dijelovi'), h('th', 'Kurir / broj'), h('th.n', 'Pouzeće'), h('th', 'Status'))),
         h('tbody', d.rows.length ? d.rows.map(r => h('tr',
@@ -218,6 +218,6 @@ route('/posiljke', async (params, query, main) => {
           h('td.n', r.cod_amount ? h('b', fmtMoney(r.cod_amount)) : '—'),
           h('td', badge(...SHIP[r.status]), r.cod_status && COD[r.cod_status] ? h('div', badge(...COD[r.cod_status])) : null))) : h('tr', h('td', { colspan: 7 }, empty('Nema pošiljki'))))))));
   };
-  clear(main, h('div', h('div.head', h('h1', '📦 Pošiljke i pouzeće')), tb, res));
+  clear(main, h('div', h('div.head', h('h1', 'Pošiljke i pouzeće')), tb, res));
   load();
 });

@@ -52,11 +52,11 @@ route('/korisnici/:id', async ({ id }) => {
     h('div.sect', 'Profili (prava pristupa)'),
     h('div.full', { style: { gridColumn: '1 / -1' } }, h('div.grid', profiles.map(p => h('label.check', h('input', { type: 'checkbox', 'data-prof': p.id, 'data-skip': '1', checked: u.profile_ids.includes(p.id) }), p.name))))),
     h('div.sticky-actions',
-      !isNew && can('ROLE_USR_D') ? h('button.danger', { type: 'button', onclick: async () => { if (await confirmBox('Obrisati korisnika ' + u.full_name + '?')) { await run(() => DEL('/api/users/' + id), 'Obrisan'); go('/korisnici'); } } }, '🗑 Obriši') : null,
+      !isNew && can('ROLE_USR_D') ? h('button.danger', { type: 'button', onclick: async () => { if (await confirmBox('Obrisati korisnika ' + u.full_name + '?')) { await run(() => DEL('/api/users/' + id), 'Obrisan'); go('/korisnici'); } } }, 'Obriši') : null,
       !isNew && can('ROLE_USR_PASS', 'ROLE_USR_CRD') ? h('button', { type: 'button', onclick: async () => {
         const np = input('p', '', { type: 'password' });
         await modal('Nova lozinka za ' + u.full_name, [field('Lozinka', np)], [{ label: 'Odustani' }, { label: 'Postavi', primary: true, onClick: async () => { await POST(`/api/users/${id}/password`, { password: np.value }); toast('Lozinka postavljena'); } }]);
-      } }, '🔑 Lozinka') : null,
+      } }, 'Lozinka') : null,
       h('div.grow'),
       h('button', { type: 'button', onclick: () => history.back() }, 'Odustani'),
       h('button.primary', { type: 'button', onclick: async () => {
@@ -65,7 +65,7 @@ route('/korisnici/:id', async ({ id }) => {
         if (!isNew && !can('ROLE_USR_USERNAME') && d.username === u.username) delete d.username;
         await run(() => (isNew ? POST('/api/users', d) : PUT('/api/users/' + id, d)), 'Sačuvano');
         go('/korisnici');
-      } }, '💾 Sačuvaj')));
+      } }, 'Sačuvaj')));
   return h('div', h('div.head', h('button.icon', { onclick: () => history.back() }, '←'), h('h1', isNew ? 'Novi korisnik' : u.full_name)), form,
     !isNew && u.logins?.length ? h('div.card', h('h2', 'Zadnje prijave'), h('table.tbl', h('tbody', u.logins.map(l => h('tr', h('td', fmtDT(l.login_time)), h('td.muted', l.logout_time ? 'odjava ' + fmtDT(l.logout_time) : '')))))) : null);
 });

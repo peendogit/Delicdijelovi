@@ -156,6 +156,6 @@ async function backupView(box) {
   const mb = n => (n / 1048576).toFixed(1) + ' MB';
   clear(box,
     h('div.card', h('p', 'Kopija cijele baze pravi se automatski svaki dan u 03:10 (komprimovano, čuva se zadnjih 10 dana) u folderu data/backups na serveru. Slike su u data/uploads.'),
-      h('button.primary', { onclick: async () => { await run(() => POST('/api/backups'), 'Kopija napravljena'); backupView(box); } }, '💾 Napravi kopiju sada')),
+      h('button.primary', { onclick: async () => { await run(() => POST('/api/backups'), 'Kopija napravljena'); backupView(box); } }, 'Napravi kopiju sada')),
     h('div.card.p0', list.length ? h('table.tbl', h('tbody', list.map(b => h('tr', h('td', b.name), h('td.n', mb(b.size)), h('td', can('ROLE_SUPERADMIN') ? h('a', { href: '/api/backups/' + b.name }, '⬇ Preuzmi') : ''))))) : empty('Još nema kopija')));
 }
