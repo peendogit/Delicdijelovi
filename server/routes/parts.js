@@ -3,6 +3,7 @@ import { get, all, run, insert, update, tx, LICENCE } from '../db.js';
 import { need, can } from '../auth.js';
 import { uuid, now, bad, notFound, pick, newPartCode, modelLabelById, configBool } from '../util.js';
 import { assetLabel, resolveLocation, defaultLocation, returnLocation, moveItem } from '../whsutil.js';
+import { plannedPrice, partQuotes } from './prices.js';
 import { olxOnSold } from '../olx.js';
 
 export const PART_FIELDS = ['catalog_number', 'catalog_number_manufacturer', 'catalog_number_damaged', 'type_id', 'make_id', 'model_id', 'model_year',
@@ -117,6 +118,8 @@ export function partDetail(id) {
     FROM req r LEFT JOIN core_user u ON u.id=r.created_by_id LEFT JOIN core_user ru ON ru.id=r.realization_by_id WHERE r.part_id=? AND r.active=1 ORDER BY r.created_date DESC`, id);
   p.children = all(`SELECT c.id, c.internal_code, c.title, c.status, c.parent_detached, c.price FROM spare_part c WHERE c.parent_id=? AND c.active=1`, id);
   p.parent = p.parent_id ? get('SELECT id, internal_code, title, status FROM spare_part WHERE id=?', p.parent_id) : null;
+  p.quotes = partQuotes(id);
+  p.planned_price = plannedPrice(p.vehicle_id, p.type_id);
   p.type_children = all('SELECT t.id, t.title FROM spare_part_type_children c JOIN spare_part_type t ON t.id=c.child_id WHERE c.type_id=? AND t.active=1', p.type_id);
   return p;
 }
@@ -141,6 +144,8 @@ export function createPart(body, user) {
   const type = get('SELECT * FROM spare_part_type WHERE id=?', data.type_id);
   if (!type) throw bad('Vrsta dijela ne postoji');
   if (type.catalog_number_required && !data.catalog_number && !data.catalog_number_damaged) throw bad('Kataloški broj je obavezan za ovu vrstu (ili označite "kataloški broj oštećen/nečitljiv")');
+  // cijena iz cjenovnika vozila, ako nije upisana ručno
+  if ((data.price == null || data.price === '') && data.vehicle_id) { const pp = plannedPrice(data.vehicle_id, data.type_id); if (pp != null) data.price = pp; }
   const loc = resolveLocation(body) || defaultLocation();
   const t = now();
   const id = uuid();

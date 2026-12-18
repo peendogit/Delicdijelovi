@@ -201,51 +201,76 @@ route('/dijelovi/:id', async ({ id }, query, main) => {
   const reload = () => refresh();
   const sold = p.status === 'SOLD';
   const act = async (fn) => { const r = await fn(); if (r) reload(); };
+  const priceDialog = async () => {
+    const pr = input('price', p.price ?? '', { type: 'number', step: '0.01', inputmode: 'decimal' });
+    if (await modal('Cijena: ' + p.internal_code, [field('Nova cijena (KM)', pr), p.planned_price != null ? h('p.muted', `Cjenovnik vozila: ${fmtMoney(p.planned_price)}`) : null],
+      [{ label: 'Odustani' }, { label: 'Sačuvaj', primary: true, onClick: () => PUT('/api/parts/' + id, { price: pr.value === '' ? null : Number(pr.value), currency_id: p.currency_id || 'BAM' }) }])) reload();
+  };
   const B = {
-    edit: can('ROLE_SP_U') ? h('button', { onclick: () => go(`/dijelovi/${id}/uredi`) }, 'Uredi') : null,
     move: !sold && can('ROLE_SP_LOC_U', 'ROLE_WHS_CLERK') ? h('button', { onclick: () => act(() => moveDialog('parts', id)) }, 'Premjesti') : null,
     req: !sold && can('ROLE_REQ_C') ? h('button', { onclick: () => act(() => reqDialog([id])) }, 'Nalog') : null,
     sell: !sold && can('ROLE_SP_SALE') ? h('button.primary', { onclick: () => act(() => sellDialog('parts', p)) }, 'Prodaj') : null,
-    ret: sold && can('ROLE_SP_SALE') ? h('button.primary', { onclick: () => act(() => returnDialog('parts', p)) }, '↩ Povrat') : null,
+    ret: sold && can('ROLE_SP_SALE') ? h('button.primary', { onclick: () => act(() => returnDialog('parts', p)) }, 'Povrat') : null,
   };
   const more = [
+    can('ROLE_SP_U') ? h('button', { onclick: () => go(`/dijelovi/${id}/uredi`) }, 'Uredi podatke') : null,
+    can('ROLE_SP_U') && !sold ? h('button', { onclick: priceDialog }, 'Promijeni cijenu') : null,
     !sold ? h('button', { onclick: async () => { const { shareDialog } = await import('./share.js'); shareDialog(p); } }, 'Pošalji kupcu (Viber/WhatsApp)') : null,
+    h('button', { onclick: () => printLabels([{ code: p.internal_code, title: p.title, sub: [p.catalog_number, p.location_code].filter(Boolean).join(' · ') }]) }, 'Štampaj etiketu'),
     can('ROLE_SP_C') ? h('button', { onclick: async () => {
       const side = select('side', p.side, E.side, { placeholder: 'Ista strana' });
       await modal('Kopiraj dio', [h('p.muted', 'Napravi novi dio sa istim podacima (nova šifra).'), field('Strana', side)], [{ label: 'Odustani' }, { label: 'Kopiraj', primary: true, onClick: async () => { const r = await POST(`/api/parts/${id}/copy`, side.value ? { side: side.value } : {}); go('/dijelovi/' + r.id); } }]);
-    } }, '⧉ Kopiraj (npr. druga strana)') : null,
-    h('button', { onclick: () => printLabels([{ code: p.internal_code, title: p.title, sub: [p.catalog_number, p.location_code].filter(Boolean).join(' · ') }]) }, 'Štampaj etiketu'),
+    } }, 'Kopiraj (npr. druga strana)') : null,
     h('button', { onclick: () => adTextDialog('part', id) }, 'Tekst oglasa'),
-    can('ROLE_SP_U') && !sold ? h('button', { onclick: async () => { const { suggestionDialog } = await import('./pricing.js'); if (await suggestionDialog(id, p.price)) reload(); } }, 'Prijedlog cijene') : null,
+    can('ROLE_SP_U') && !sold ? h('button', { onclick: async () => { const { suggestionDialog } = await import('./pricing.js'); if (await suggestionDialog(id, p.price)) reload(); } }, 'Prijedlog cijene iz prodaja') : null,
     state.lookups.olx_enabled && can('ROLE_SP_ADM') && !p.external_olx_id && !sold ? h('button', { onclick: () => run(() => POST(`/api/olx/publish/part/${id}`), 'Objavljeno na OLX').then(reload) }, 'Objavi na OLX') : null,
     state.lookups.olx_enabled && can('ROLE_SP_ADM') && p.external_olx_id ? h('button', { onclick: () => run(() => POST(`/api/olx/remove/part/${id}`), 'Uklonjeno sa OLX').then(reload) }, 'Ukloni sa OLX') : null,
     can('ROLE_SP_D') ? h('button.danger', { onclick: async () => { if (await confirmBox('Obrisati dio ' + p.internal_code + '?')) { await run(() => DEL('/api/parts/' + id), 'Obrisano'); go('/dijelovi'); } } }, 'Obriši dio') : null,
   ];
-  const actions = toolbar([B.sell || B.ret, B.req, B.move, B.edit], more);
+  const actions = toolbar([B.sell || B.ret, B.req, B.move], more);
+
+  // „Rekao sam” — brzi upis cijene koju je neko rekao kupcu
+  const qList = h('div');
+  const drawQuotes = qs2 => clear(qList, qs2.length ? h('div.quotes', qs2.map(q => h('div.quote',
+    h('b.price', fmtMoney(q.amount)), h('span', q.user_name || ''), h('span.muted', fmtDT(q.created_date)), q.note ? h('span.muted', q.note) : null,
+    (q.created_by_id === state.user.id || can('ROLE_SP_U')) ? h('button.icon', { title: 'Obriši', 'aria-label': 'Obriši upis', onclick: async () => { if (await confirmBox('Obrisati upis ' + fmtMoney(q.amount) + '?')) drawQuotes((await DEL(`/api/parts/${id}/quotes/${q.id}`)).quotes); } }, '×') : null)))
+    : h('div.muted', 'Niko još nije upisao cijenu koju je rekao kupcu.'));
+  drawQuotes(p.quotes || []);
+  const qAmt = input('amount', '', { type: 'number', step: '1', inputmode: 'numeric', placeholder: 'KM', 'aria-label': 'Iznos koji ste rekli' });
+  const qNote = input('note', '', { placeholder: 'Kome / napomena (nije obavezno)', 'aria-label': 'Napomena' });
+  const qSave = async () => {
+    if (qAmt.value === '') { qAmt.focus(); return; }
+    const r = await run(() => POST(`/api/parts/${id}/quotes`, { amount: qAmt.value, note: qNote.value }), 'Upisano');
+    if (r) { qAmt.value = ''; qNote.value = ''; drawQuotes(r.quotes); }
+  };
+  for (const el of [qAmt, qNote]) el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); qSave(); } });
+  const quoteBox = h('div.card', h('h2', 'Rekao sam kupcu'),
+    h('div.qform', qAmt, qNote, h('button.primary', { onclick: qSave }, 'Upiši')), qList);
+
+  const planNote = !sold && p.planned_price != null && Number(p.price) !== Number(p.planned_price)
+    ? h('div.card.note', h('span', 'Po cjenovniku vozila ovaj dio košta ', h('b', fmtMoney(p.planned_price)), p.price ? `, a upisano je ${fmtMoney(p.price)}.` : ', a cijena nije upisana.'),
+      can('ROLE_SP_U') ? h('button.sm', { onclick: () => run(() => PUT('/api/parts/' + id, { price: p.planned_price, currency_id: p.currency_id || 'BAM' }), 'Cijena postavljena').then(reload) }, 'Postavi ' + fmtMoney(p.planned_price)) : null)
+    : null;
 
   const info = kv([
-    ['Šifra', h('span.code', p.internal_code)],
-    ['Status', statusBadge(p.status)],
-    ['Cijena', h('span', p.price ? h('span.price', fmtMoney(p.price, p.currency_id)) : h('span.muted', 'nije unesena'), can('ROLE_SP_U') && !sold ? h('button.sm', { style: { marginLeft: '8px' }, onclick: async () => {
-      const pr = input('price', p.price ?? '', { type: 'number', step: '0.01', inputmode: 'decimal' });
-      if (await modal('Cijena: ' + p.internal_code, [field('Nova cijena (KM)', pr)], [{ label: 'Odustani' }, { label: 'Sačuvaj', primary: true, onClick: () => PUT('/api/parts/' + id, { price: pr.value === '' ? null : Number(pr.value), currency_id: p.currency_id || 'BAM' }) }])) reload();
-    } }, '✏️') : null, can('ROLE_SP_U') && !sold ? h('button.sm', { style: { marginLeft: '4px' }, onclick: async () => { const { suggestionDialog } = await import('./pricing.js'); if (await suggestionDialog(id, p.price)) reload(); } }, '💡') : null)],
     ['Lokacija', p.location_id ? h('a', { href: '#/magacin/lokacija/' + p.location_id }, p.location_label) : '—'],
-    ['Vrsta', p.type_title + (p.group_title ? ' (' + p.group_title + ')' : '')],
-    ['Vozilo', p.model_label],
-    ['Donor', p.vehicle_id ? h('a', { href: '#/vozila/' + p.vehicle_id }, '🚗 ' + p.vehicle_code) : null],
+    ['Vozilo', p.model_label + (p.model_year ? ' · ' + p.model_year : '')],
+    ['Donor', p.vehicle_id ? h('a', { href: '#/vozila/' + p.vehicle_id }, 'vozilo ' + p.vehicle_code) : null],
     ['Kataloški broj', p.catalog_number ? p.catalog_number : (p.catalog_number_damaged ? h('i.muted', 'nečitljiv/oštećen') : null)],
-    ['Kat. br. proizvođača', p.catalog_number_manufacturer],
     ['Strana', E.side[p.side] || p.side],
-    ['Godište', p.model_year],
+    ['Oštećen', p.damaged ? 'Da' : null], ['Napomena', p.note],
+    ['Dio kompleta', p.parent ? h('a', { href: '#/dijelovi/' + p.parent.id }, p.parent.internal_code + ' ' + p.parent.title + (p.parent_detached ? ' (odvojen)' : '')) : null],
+  ]);
+  const infoMore = kv([
+    ['Vrsta', p.type_title + (p.group_title ? ' (' + p.group_title + ')' : '')],
+    ['Kat. br. proizvođača', p.catalog_number_manufacturer],
     ['Gorivo', E.fuel[p.fuel_type] || p.fuel_type],
     ['Motor', [p.cylinder_capacity ? p.cylinder_capacity + ' ccm' : '', p.power ? p.power + ' kW' : '', p.engine_code].filter(Boolean).join(' · ')],
     ['Broj motora', p.engine_number],
     ['Mjenjač', [E.gearbox[p.gearbox_type], p.gearbox_speed ? p.gearbox_speed + ' br.' : '', p.gearbox_code].filter(Boolean).join(' · ')],
     ['Pogon', E.drive[p.drive_train]], ['Karoserija', E.body[p.vehicle_type]], ['Boja', p.color],
     ['Kilometraža', p.mileage ? p.mileage.toLocaleString('bs-BA') + ' km' : null], ['Broj šasije', p.chassis_number],
-    ['Komplet', p.part_set ? 'Da' : null], ['Oštećen', p.damaged ? 'Da' : null], ['Napomena', p.note],
-    ['Dio kompleta', p.parent ? h('a', { href: '#/dijelovi/' + p.parent.id }, p.parent.internal_code + ' ' + p.parent.title + (p.parent_detached ? ' (odvojen)' : '')) : null],
+    ['Komplet', p.part_set ? 'Da' : null],
     ['OLX', p.external_olx_id ? h('a', { href: 'https://olx.ba/artikal/' + p.external_olx_id, target: '_blank' }, p.external_olx_id) : null],
     ['Unio', (p.created_by_name || '') + ' · ' + fmtDT(p.created_date)],
     ['Izmijenio', p.modified_date !== p.created_date ? (p.modified_by_name || '') + ' · ' + fmtDT(p.modified_date) : null],
@@ -282,14 +307,16 @@ route('/dijelovi/:id', async ({ id }, query, main) => {
   }).catch(() => {});
   return h('div',
     resBox, demandBox,
-    h('div.art-head', h('button.icon', { onclick: () => history.back() }, '←'), h('span.code', p.internal_code),
-      h('div.ttl', h('h1', p.title), h('div.muted', [p.type_title, p.catalog_number ? 'Kat. br. ' + p.catalog_number : '', p.location_code ? '📍 ' + p.location_code : ''].filter(Boolean).join(' · '))),
-      h('div', { style: { textAlign: 'right' } }, p.price ? h('div.price', fmtMoney(p.price, p.currency_id)) : null, statusBadge(p.status))),
+    h('div.art-head', h('button.icon', { onclick: () => history.back(), 'aria-label': 'Nazad' }, '←'), h('span.code', p.internal_code),
+      h('div.ttl', h('h1', p.title), h('div.muted', [p.model_label, p.catalog_number ? 'kat. br. ' + p.catalog_number : '', p.location_code].filter(Boolean).join(' · '))),
+      h('div', { style: { textAlign: 'right' } }, p.price ? h('div.price', { style: can('ROLE_SP_U') && !sold ? { cursor: 'pointer' } : null, title: 'Promijeni cijenu', onclick: can('ROLE_SP_U') && !sold ? priceDialog : null }, fmtMoney(p.price, p.currency_id))
+        : (can('ROLE_SP_U') && !sold ? h('button.sm', { onclick: priceDialog }, 'Upiši cijenu') : h('div.muted', 'bez cijene')), statusBadge(p.status))),
+    planNote,
     actions,
     h('div.grid2',
       h('div.card', gallery(p.images, { type: 'SPARE_PART', objectId: id, canEdit: can('ROLE_SP_U', 'ROLE_SP_C', 'ROLE_USR_LIB_UP'), onChange: reload })),
-      h('div.card', info)),
-    h('div.card', tabBody));
+      h('div', quoteBox, h('div.card', info))),
+    h('details.card.more', h('summary', 'Svi podaci i istorija'), h('div', { style: { marginTop: '12px' } }, infoMore), h('div', { style: { marginTop: '16px' } }, tabBody)));
 });
 
 route('/dijelovi/:id/uredi', async ({ id }, query, main) => partForm(await GET('/api/parts/' + id), query, main));
@@ -337,9 +364,19 @@ async function partForm(p, query, main) {
   const partSet = check('part_set', p.part_set, 'Komplet (set)');
   const priceI = input('price', p.price, { type: 'number', step: '0.01', inputmode: 'decimal' });
   const priceHint = h('small.muted', { style: { minHeight: '16px' } });
-  let ph;
+  let ph, plan = [], planFor = null;
+  priceI.addEventListener('input', () => { priceI.dataset.plan = ''; });
   const updHint = () => { clearTimeout(ph); ph = setTimeout(async () => {
     const tId = typeC.value, mId = modelC.value; if (!tId) { priceHint.textContent = ''; return; }
+    if (vehC.value) {
+      if (planFor !== vehC.value) { planFor = vehC.value; plan = (await GET(`/api/vehicles/${vehC.value}/prices`)).rows; }
+      const pl = plan.find(x => x.type_id === tId);
+      if (pl) {
+        if (isNew && (priceI.value === '' || priceI.dataset.plan === '1')) { priceI.value = pl.price; priceI.dataset.plan = '1'; }
+        clear(priceHint, h('span', { style: { color: 'var(--ok)', fontWeight: 600 } }, `cjenovnik vozila: ${pl.price} KM`)); return;
+      }
+      if (priceI.dataset.plan === '1') { priceI.value = ''; priceI.dataset.plan = ''; }
+    }
     const s = await GET('/api/pricing/preview?' + qs({ type_id: tId, model_id: mId, make_id: makeC.value, catalog_number: catI.value, model_year: yearI.value, damaged: form.querySelector('[name=damaged]')?.checked ? 1 : '' }));
     clear(priceHint, s.price ? h('a', { href: '#', onclick: e => { e.preventDefault(); priceI.value = s.price; } }, `prijedlog ${s.price} KM`, h('span', ` (${s.n} prod., ${s.basis}) — klikni za upis`)) : '');
   }, 400); };
@@ -384,7 +421,7 @@ async function partForm(p, query, main) {
     }
   };
   typeC.addEventListener('change', applyType);
-  for (const el of [typeC, modelC, makeC, catI, yearI]) el.addEventListener('change', updHint);
+  for (const el of [typeC, modelC, makeC, catI, yearI, vehC]) el.addEventListener('change', updHint);
 
   const save = async (next) => {
     const d = formData(form);

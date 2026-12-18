@@ -1,5 +1,5 @@
 import { h, clear, route, GET, POST, PUT, DEL, qs, go, can, lookups, models, E, img, fmtDT, fmtDate, fmtMoney, field, input, textarea, select, combo, formData, modal, confirmBox, toast, run, gallery, kv, badge, pager, tabs, loading, empty, setQuery , refresh, toolbarN, fab } from '../lib.js';
-import { makeItems, modelItems, partItem } from './parts.js';
+import { makeItems, modelItems, partItem, typeItems } from './parts.js';
 
 const vBadge = s => badge(E.vstatus[s] || s, s === 'COMPLETE' ? 'blue' : s === 'SOLD' ? 'red' : 'green');
 
@@ -73,6 +73,7 @@ route('/vozila/:id', async ({ id }) => {
       h('div.stat', h('b', fmtMoney(v.stats.invested || 0)), h('span', 'Uloženo (nabavka + troškovi)')),
       h('div.stat', { style: { borderLeftColor: v.stats.profit >= 0 ? 'var(--ok)' : 'var(--red)' } }, h('b', { style: { color: v.stats.profit >= 0 ? 'var(--ok)' : 'var(--red)' } }, (v.stats.profit >= 0 ? '+' : '') + fmtMoney(v.stats.profit || 0)),
         h('span', v.stats.profit >= 0 ? 'Zarada iznad uloženog' : 'Još do isplate'), v.stats.invested ? h('div.muted', Math.round(((v.stats.earned + v.stats.sold_whole) / v.stats.invested) * 100) + '% vraćeno') : null)),
+    planCard(id),
     h('div.card', h('h2', 'Troškovi vozila'),
       h('table.tbl', h('tbody',
         h('tr', h('td', 'Nabavna cijena'), h('td.muted', fmtDate(v.created_date)), h('td.n', h('b', fmtMoney(v.price || 0))), h('td', '')),
@@ -127,4 +128,49 @@ async function vehicleForm(v) {
         go('/vozila/' + r.id);
       } }, 'Sačuvaj')));
   return h('div', h('div.head', h('button.icon', { onclick: () => history.back() }, '←'), h('h1', isNew ? 'Novo vozilo' : 'Izmjena vozila ' + v.internal_code)), form);
+}
+
+// Cjenovnik vozila: kad vozilo stigne, upiše se koliko koja vrsta dijela košta i toga se drži.
+// Novi dio sa ovog vozila automatski dobije cijenu iz cjenovnika.
+function planCard(vid) {
+  const box = h('div.card', h('h2', 'Cjenovnik vozila'), loading());
+  const edit = can('ROLE_VEH_U', 'ROLE_SP_U');
+  const save = items => run(() => PUT(`/api/vehicles/${vid}/prices`, { items }));
+  const draw = async d => {
+    d = d || await GET(`/api/vehicles/${vid}/prices`);
+    const L = await lookups();
+    const rows = d.rows;
+    const diff = rows.reduce((n, r) => n + r.differs, 0);
+    const typeC = combo('type_id', '', typeItems(L).filter(t => !rows.some(r => r.type_id === t.value)), { placeholder: 'Vrsta dijela, npr. FAR, MOTOR, VRATA…' });
+    const priceI = input('price', '', { type: 'number', step: '1', inputmode: 'numeric', placeholder: 'KM' });
+    const add = async () => {
+      if (!typeC.value) return toast('Izaberite vrstu dijela', 'err');
+      if (priceI.value === '') { priceI.focus(); return; }
+      const r = await save([{ type_id: typeC.value, price: priceI.value }]); if (r) draw();
+    };
+    priceI.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    const apply = async all => {
+      const r = await run(() => POST(`/api/vehicles/${vid}/prices/apply`, { all }));
+      if (r) { toast(r.updated ? `Cijena postavljena na ${r.updated} dijelova` : 'Nema dijelova za promjenu'); refresh(); }
+    };
+    clear(box,
+      h('div.row', h('h2.grow', { style: { margin: 0 } }, 'Cjenovnik vozila'), rows.length ? h('span.muted', rows.length + ' stavki') : null),
+      h('p.muted', { style: { margin: '6px 0 12px' } }, 'Upišite koliko koja vrsta dijela sa ovog vozila košta. Novi dio sa vozila sam dobije tu cijenu.'),
+      rows.length ? h('table.tbl', h('tbody', rows.map(r => {
+        const pi = input('p', r.price, { type: 'number', step: '1', inputmode: 'numeric', class: 'plan-price', 'aria-label': 'Cijena ' + r.type_title, disabled: !edit });
+        pi.addEventListener('change', async () => { const x = await save([{ type_id: r.type_id, price: pi.value }]); if (x) { toast(pi.value === '' ? 'Stavka obrisana' : 'Sačuvano'); draw(x); } });
+        return h('tr', h('td', h('b', r.type_title)),
+          h('td.muted', r.unsold ? `${r.unsold} na stanju` + (r.differs ? `, ${r.differs} sa drugom cijenom` : '') : 'nije skinut'),
+          h('td.n', pi, ' KM'),
+          h('td.n', edit ? h('button.icon', { 'aria-label': 'Obriši stavku', title: 'Obriši', onclick: async () => { const x = await save([{ type_id: r.type_id, price: null }]); if (x) draw(x); } }, '×') : null));
+      }))) : h('div.muted', 'Cjenovnik još nije upisan.'),
+      edit ? h('div.plan-add', typeC, priceI, h('button.primary', { onclick: add }, 'Dodaj')) : null,
+      edit && d.missing.length ? h('div', { style: { marginTop: '12px' } }, h('div.muted', 'Skinuto sa vozila, a nema u cjenovniku:'),
+        h('div.chips', { style: { marginTop: '6px' } }, d.missing.map(m => h('button.chip', { onclick: () => { typeC.value = m.type_id; priceI.focus(); } }, `${m.type_title} (${m.n})`)))) : null,
+      edit && can('ROLE_SP_U') && diff ? h('div.row', { style: { marginTop: '14px' } },
+        h('button', { onclick: () => apply(false) }, 'Postavi cijene dijelovima bez cijene'),
+        h('button', { onclick: async () => { if (await confirmBox(`Promijeniti cijenu na ${diff} dijelova da bude kao u cjenovniku?`, 'Promijeni', false)) apply(true); } }, 'Izjednači sve sa cjenovnikom')) : null);
+  };
+  draw().catch(e => clear(box, h('h2', 'Cjenovnik vozila'), h('p.muted', e.message)));
+  return box;
 }
