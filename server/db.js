@@ -87,7 +87,7 @@ CREATE INDEX IF NOT EXISTS ix_ssh_date ON spare_part_sale_history(created_date);
 CREATE INDEX IF NOT EXISTS ix_ssh_st_date ON spare_part_sale_history(status, created_date);
 CREATE INDEX IF NOT EXISTS ix_sp_veh3 ON spare_part(vehicle_id, status, active);
 CREATE INDEX IF NOT EXISTS ix_sp_locmod ON spare_part(location_id, status, modified_date);
-CREATE INDEX IF NOT EXISTS ix_sp_price ON spare_part(status, active, price);
+DROP INDEX IF EXISTS ix_sp_price;
 CREATE INDEX IF NOT EXISTS ix_req_status ON req(status, created_date);
 CREATE INDEX IF NOT EXISTS ix_req_part ON req(part_id);
 CREATE INDEX IF NOT EXISTS ix_req_parent ON req(parent_id);

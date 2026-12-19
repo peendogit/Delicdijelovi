@@ -216,7 +216,7 @@ route('/dijelovi', async (params, query, main) => {
     const relBox = d.related?.length ? h('div.psf-note', 'Tražite možda:', h('div.chips', d.related.map(x => h('a.chip', { onclick: () => { q.type_id = x.id; q.tip = ''; q.offset = 0; rerender(); } }, typeName(x.id), h('small', ` ${x.n}`))))) : null;
     const noteBox = d.note ? h('div.psf-note', `Prikazujem rezultate za „${d.note.to}“ (otkucano „${d.note.from}“).`) : null;
     clear(results,
-      h('div.resbar', h('b', `${d.total.toLocaleString('bs-BA')} artikala`),
+      h('div.resbar', h('b', `${d.total.toLocaleString('bs-BA')}${d.total_more ? '+' : ''} artikala`),
         d.catalog ? h('span.badge.orange', 'Kat. br. ' + d.catalog, rm('catalog', 'q')) : null,
         typeT ? h('span.badge.orange', typeT, rm('type_id', 'group_id', 'tip')) : null,
         vehT ? h('span.badge.blue', vehT, rm('vm', 'model_id', 'make_id')) : null,

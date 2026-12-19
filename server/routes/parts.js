@@ -78,7 +78,10 @@ app.get('/api/parts', ctx => {
   const offset = Number(q.offset) || 0;
   const sorts = { new: 'p.created_date DESC', old: 'p.created_date ASC', price_desc: 'p.price DESC', price_asc: 'p.price ASC', title: 'p.title ASC', mod: 'p.modified_date DESC' };
   const order = sorts[q.sort] || 'p.created_date DESC';
-  const total = get(`SELECT count(*) n FROM spare_part p WHERE ${where}`, ...params).n;
+  // Kod pretrage riječima brojanje svih pogodaka je sporo — broji se najviše do 2000 („2000+”)
+  const CAP = q.q ? 2000 : 0;
+  const total = CAP ? get(`SELECT count(*) n FROM (SELECT 1 FROM spare_part p WHERE ${where} LIMIT ${CAP + 1})`, ...params).n : get(`SELECT count(*) n FROM spare_part p WHERE ${where}`, ...params).n;
+  const totalMore = CAP && total > CAP;
   const rows = all(`SELECT p.id, p.internal_code, p.title, p.catalog_number, p.catalog_number_damaged, p.price, p.currency_id, p.status, p.side, p.location_id,
       p.created_date, p.model_year, p.engine_code, p.damaged, p.part_set, p.external_olx_id, p.note, p.parent_id,
       l.code_extended location_code, v.internal_code vehicle_code,
@@ -86,7 +89,7 @@ app.get('/api/parts', ctx => {
       (SELECT a.id FROM lib_attachment a WHERE a.object_id=p.id AND a.active=1 ORDER BY a.main_picture DESC, a.created_date LIMIT 1) image_id
     FROM (SELECT p.rowid rid FROM spare_part p WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?) pg JOIN spare_part p ON p.rowid=pg.rid LEFT JOIN whs_ast l ON l.id=p.location_id LEFT JOIN vehicle v ON v.id=p.vehicle_id
     ORDER BY ${order}`, ...params, limit, offset);
-  const out = { total, rows };
+  const out = { total: totalMore ? CAP : total, total_more: !!totalMore, rows };
   if (info.cat) out.catalog = info.cat;
   if (q.model_id) out.model_label = modelLabelById(q.model_id);
   if (info.note) out.note = info.note;

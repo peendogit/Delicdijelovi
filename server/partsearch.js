@@ -14,7 +14,10 @@ import { fold, resolve, correct, makeVocab } from './smart.js';
 // spojen kataloški broj u SQL-u (isti izraz kao u indeksu, da upit ide preko indeksa)
 const NC = c => `upper(replace(replace(replace(replace(${c},' ',''),'-',''),'.',''),'/',''))`;
 const CAT1 = NC('catalog_number'), CAT2 = NC('catalog_number_manufacturer');
-export const CAT_EQ = `${CAT1}=? OR ${CAT2}=?`; // spojen kataloški broj = tačno taj (dva parametra)
+export const CAT_EQ = `${CAT1}=? OR ${CAT2}=?`;
+// Isti uslov, ali tako da baza sigurno koristi indekse kataloških brojeva (inače zna izabrati indeks statusa i preći sve dijelove)
+const CAT_IN_EQ = a => `${a}.rowid IN (SELECT rowid FROM spare_part WHERE ${CAT1}=? UNION SELECT rowid FROM spare_part WHERE ${CAT2}=?)`;
+const CAT_IN_RANGE = (a, lo = '>=') => `${a}.rowid IN (SELECT rowid FROM spare_part WHERE ${CAT1} ${lo} ? AND ${CAT1} < ? UNION SELECT rowid FROM spare_part WHERE ${CAT2} ${lo} ? AND ${CAT2} < ?)`; // spojen kataloški broj = tačno taj (dva parametra)
 db.exec(`CREATE INDEX IF NOT EXISTS ix_sp_cat_norm ON spare_part(${CAT1});
 CREATE INDEX IF NOT EXISTS ix_sp_cat2_norm ON spare_part(${CAT2});`);
 
@@ -42,13 +45,13 @@ export function katFromQ(q) {
   const n = toks.join('').toUpperCase();
   return n.length >= 6 && n.length <= 24 && (n.match(/\d/g) || []).length >= 3 ? n : null;
 }
-const catPrefix = n => !!get(`SELECT 1 FROM spare_part WHERE active=1 AND ((${CAT1} >= ? AND ${CAT1} < ?) OR (${CAT2} >= ? AND ${CAT2} < ?)) LIMIT 1`, n, n + '~', n, n + '~');
+const catPrefix = n => !!get(`SELECT 1 FROM spare_part s WHERE active=1 AND ${CAT_IN_RANGE('s')} LIMIT 1`, n, n + '~', n, n + '~');
 // kad tačnog broja nema: brojevi na stanju koji njime počinju (7P5941591A → 7P5941591AD, AH, AJ), s brojem komada
 export function catSimilar(n, status = 'UNSOLD') {
   if (!n || n.length < 5) return [];
   const st = status === 'ALL' ? '' : ' AND status=?', sp = status === 'ALL' ? [] : [status];
   const m = new Map(); // broj → dijelovi (dio s oba broja koji počinju traženim broji se jednom po broju)
-  for (const r of all(`SELECT id, ${CAT1} c1, ${CAT2} c2 FROM spare_part WHERE active=1${st} AND ((${CAT1} > ? AND ${CAT1} < ?) OR (${CAT2} > ? AND ${CAT2} < ?)) LIMIT 2000`, ...sp, n, n + '~', n, n + '~'))
+  for (const r of all(`SELECT id, ${CAT1} c1, ${CAT2} c2 FROM spare_part s WHERE active=1${st} AND ${CAT_IN_RANGE('s', '>')} LIMIT 2000`, ...sp, n, n + '~', n, n + '~'))
     for (const c of new Set([r.c1, r.c2])) if (c && c > n && c.startsWith(n)) (m.get(c) || m.set(c, new Set()).get(c)).add(r.id);
   return [...m].map(([num, ids]) => ({ n: num, c: ids.size })).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n)).slice(0, 12);
 }
@@ -117,11 +120,11 @@ export function matchModels(text, makeId) {
 // ---------- uslovi za spisak dijelova ----------
 // w/p: uslovi i parametri listWhere; info: šta je pretraga razumjela (za odgovor)
 export function searchWhere(q, w, p, info) {
-  if (q.catalog) { const n = normCat(q.catalog); if (n) { w.push(`(${CAT1}=? OR ${CAT2}=?)`); p.push(n, n); info.cat = n; } }
+  if (q.catalog) { const n = normCat(q.catalog); if (n) { w.push(CAT_IN_EQ('p')); p.push(n, n); info.cat = n; } }
   const k1 = q.q ? katOne(q.q) : null, kq = q.q && !k1 ? katFromQ(q.q) : null;
   if (k1 || (kq && catPrefix(kq))) { // jedan kataloški broj u polju Pretraga: tačno taj (ili interna šifra, ako je to)
     const n = k1 || kq;
-    w.push(`(${CAT1}=? OR ${CAT2}=? OR p.internal_code=?)`); p.push(n, n, String(q.q).trim().toUpperCase()); info.cat = info.cat || n;
+    w.push(`(${CAT_IN_EQ('p')} OR p.rowid IN (SELECT rowid FROM spare_part WHERE internal_code=?))`); p.push(n, n, String(q.q).trim().toUpperCase()); info.cat = info.cat || n;
   } else if (q.q) {
     const words = String(q.q).trim().split(/\s+/).slice(0, 8);
     for (const word of words) {
@@ -172,7 +175,7 @@ app.get('/api/parts/ac/catalog', ctx => {
     }
   };
   const SEL = `SELECT p.id, ${CAT1} c1, ${CAT2} c2, t.title type_title, p.model_id FROM spare_part p LEFT JOIN spare_part_type t ON t.id=p.type_id WHERE p.active=1 AND p.status='UNSOLD'`;
-  collect(all(`${SEL} AND ((${CAT1} >= ? AND ${CAT1} < ?) OR (${CAT2} >= ? AND ${CAT2} < ?)) LIMIT 400`, q, q + '~', q, q + '~'), true);
+  collect(all(`${SEL} AND ${CAT_IN_RANGE('p')} LIMIT 400`, q, q + '~', q, q + '~'), true);
   if (pick.size < 12 && q.length >= 4) collect(all(`${SEL} AND (${CAT1} LIKE ? OR ${CAT2} LIKE ?) LIMIT 400`, like(q), like(q)), false);
   return [...pick.values()].sort((a, b) => a.s - b.s || (a.v === q ? -1 : b.v === q ? 1 : 0) || a.v.length - b.v.length || b.n - a.n || a.v.localeCompare(b.v))
     .slice(0, 12).map(e => ({ v: e.v, l: e.l + (e.n > 1 ? ` (${e.n} kom)` : '') }));
