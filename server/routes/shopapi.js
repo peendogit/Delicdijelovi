@@ -24,6 +24,13 @@ CREATE TRIGGER IF NOT EXISTS shop_res_del AFTER DELETE ON app_shop_reservations 
 `);
 
 export const stableId = u => parseInt(String(u).replace(/-/g, '').slice(0, 12), 16);
+// Javna šifra (num) se dodjeljuje već pri unosu dijela, u istoj transakciji: okidač računa isti broj kao stableId
+// (prvih 12 hex znakova UUID-a), pa novi dio ide u prvu stranicu izvoza bez restarta i bez poziva /health ili /changes.
+// Postojeće šifre se ne mijenjaju (INSERT OR IGNORE). Id koji nije hex ostaje za ensureMap() u JS-u.
+const HEX12 = "lower(substr(replace(NEW.id,'-',''),1,12))";
+const HEX_NUM = Array.from({ length: 12 }, (_, i) => `(instr('0123456789abcdef', substr(${HEX12},${i + 1},1))-1)*${16 ** (11 - i)}`).join('+');
+db.exec(`CREATE TRIGGER IF NOT EXISTS shop_id_ins AFTER INSERT ON spare_part WHEN ${HEX12} GLOB '${'[0-9a-f]'.repeat(12)}'
+  BEGIN INSERT OR IGNORE INTO app_shop_id(num, part_id) VALUES (${HEX_NUM}, NEW.id); END;`);
 // dopuni mapu broj → UUID za dijelove koji je još nemaju (novi dijelovi)
 function ensureMap() {
   const missing = all('SELECT id FROM spare_part s WHERE NOT EXISTS (SELECT 1 FROM app_shop_id m WHERE m.part_id=s.id)');
@@ -94,6 +101,7 @@ app.get('/shop-api/parts', ctx => {
   key(ctx);
   const after = Math.max(0, parseInt(ctx.query.after, 10) || 0);
   const limit = Math.min(1000, Math.max(1, parseInt(ctx.query.limit, 10) || 500));
+  if (!after) ensureMap(); // prije prve stranice izvoza: dopuni šifre koje okidač nije mogao dodijeliti
   const rows = all(`${SEL} WHERE m.num > ? AND p.active=1 AND p.status='UNSOLD' ORDER BY m.num LIMIT ?`, nowSec(), after, limit);
   const imgs = imagesFor(rows.map(r => r.id));
   return { items: rows.map(r => shape(r, imgs)).filter(p => p.available), next: rows.length === limit ? rows[rows.length - 1].num : null };
