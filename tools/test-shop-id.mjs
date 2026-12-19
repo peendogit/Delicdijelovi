@@ -1,17 +1,23 @@
 // Provjera javne šifre (shop-api) za nove dijelove: stari kod pa novi kod na istoj probnoj bazi.
-// Upotreba: node --no-warnings tools/test-shop-id.mjs <folder sa main granom> <folder sa novom granom> <privremeni folder>
+// Upotreba: node --no-warnings tools/test-shop-id.mjs <folder sa main granom> <folder sa novom granom> <postojeći privremeni direktorij>
 // Baza je probna (schema + seed), ne dira produkciju. Treba Node 22.13+ (node:sqlite).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-const [MAIN, NEW, TMP] = process.argv.slice(2);
-fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(TMP, { recursive: true });
+const [MAIN, NEW, parent] = process.argv.slice(2);
+import path from 'node:path';
+const TMP = fs.mkdtempSync(path.resolve(parent, 'shop-test-'));
 const DB = TMP + '/test.db', PORT = 3997, KEY = 'testkey';
 const env = { ...process.env, DB_PATH: DB, PORT: String(PORT), SHOP_API_KEY: KEY, SESSION_SECRET: 'x', SCHEDULER: '0', QUICK_ADMIN: 'tester', UPLOADS_DIR: TMP + '/up', BACKUP_DIR: TMP + '/bk', TZ: 'Europe/Sarajevo' };
 const results = []; const ok = (name, cond, info = '') => { results.push([cond ? 'OK ' : 'FAIL', name, info]); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Probni server je dostupan samo na lokalnom računaru.
+const local = path.join(TMP, 'local.cjs');
+fs.writeFileSync(local, `const server = require('node:http').Server.prototype;
+const listen = server.listen;
+server.listen = function(port, cb) { return listen.call(this, port, '127.0.0.1', cb); };`);
 async function start(dir) {
-  const p = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, ['--no-warnings', '--require', local, 'server/index.js'], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; p.stdout.on('data', d => log += d); p.stderr.on('data', d => log += d);
   for (let i = 0; i < 100; i++) { await sleep(150); if (log.includes('radi na')) return p; if (p.exitCode != null) break; }
   throw new Error('server nije krenuo:\n' + log);
@@ -95,4 +101,4 @@ await stop(p);
   ok('id koji nije hex: okidač ga preskače', !m.has('nije-hex-id'));
   ok('ista formula kao u shopapi.js', src.includes(`const HEX12 = "${HEX12}"`)); d.close(); }
 for (const r of results) console.log(r.join('  '));
-console.log(results.every(r => r[0] === 'OK ') ? 'SVI TESTOVI PROŠLI' : 'IMA GREŠAKA'); process.exit(0);
+console.log(results.every(r => r[0] === 'OK ') ? 'SVI TESTOVI PROŠLI' : 'IMA GREŠAKA'); process.exitCode = results.some(r => r[0] === 'FAIL') ? 1 : 0;
