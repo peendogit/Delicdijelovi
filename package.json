@@ -1,7 +1,7 @@
 {
   "name": "delic-dijelovi",
   "version": "1.0.0",
-  "description": "Auto Otpad Delić — dijelovi, felne, vozila, magacin, nalozi (kopija starog programa, bez vanjskih zavisnosti)",
+  "description": "Auto Otpad Delić — dijelovi, felne, vozila, magacin, nalozi (kopija starog programa, sharp služi samo za brze umanjene slike)",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -14,6 +14,7 @@
     "superadmin": "node --no-warnings tools/make-superadmin.js"
   },
   "optionalDependencies": {
-    "better-sqlite3": "^11.10.0"
+    "better-sqlite3": "^11.10.0",
+    "sharp": "^0.33.5"
   }
 }

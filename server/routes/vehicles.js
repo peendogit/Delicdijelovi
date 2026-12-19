@@ -30,7 +30,8 @@ app.get('/api/vehicles', ctx => {
       (SELECT a.id FROM lib_attachment a WHERE a.object_id=v.id AND a.active=1 ORDER BY a.main_picture DESC, a.created_date LIMIT 1) image_id,
       (SELECT count(*) FROM spare_part s WHERE s.vehicle_id=v.id AND s.active=1 AND s.status='UNSOLD') parts_unsold,
       (SELECT count(*) FROM spare_part s WHERE s.vehicle_id=v.id AND s.active=1 AND s.status='SOLD') parts_sold
-    ${from} ORDER BY CAST(v.internal_code AS INTEGER) DESC LIMIT ? OFFSET ?`, ...p, limit, offset);
+    FROM (SELECT v.rowid rid ${from} ORDER BY CAST(v.internal_code AS INTEGER) DESC LIMIT ? OFFSET ?) pg JOIN vehicle v ON v.rowid=pg.rid LEFT JOIN car_make mk ON mk.id=v.make_id
+    ORDER BY CAST(v.internal_code AS INTEGER) DESC`, ...p, limit, offset);
   for (const r of rows) r.model_label = modelLabelById(r.model_id);
   return { total, rows };
 });

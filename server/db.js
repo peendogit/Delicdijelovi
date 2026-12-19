@@ -16,8 +16,15 @@ function stmt(sql) {
   return s;
 }
 const clean = r => (r ? { ...r } : r);
-export const get = (sql, ...p) => clean(stmt(sql).get(...p.map(norm)));
-export const all = (sql, ...p) => stmt(sql).all(...p.map(norm)).map(clean);
+// Spori upiti (preko SLOW_MS, zadano 150 ms) se ispisuju u log (pm2 logs) da se zna šta treba ubrzati
+const SLOW = Number(process.env.SLOW_MS || 150);
+function timed(sql, fn) {
+  const t = performance.now(); const r = fn(); const ms = performance.now() - t;
+  if (ms > SLOW) console.log(`[spor upit ${Math.round(ms)} ms] ${sql.replace(/\s+/g, ' ').slice(0, 220)}`);
+  return r;
+}
+export const get = (sql, ...p) => timed(sql, () => clean(stmt(sql).get(...p.map(norm))));
+export const all = (sql, ...p) => timed(sql, () => stmt(sql).all(...p.map(norm)).map(clean));
 export const run = (sql, ...p) => stmt(sql).run(...p.map(norm));
 function norm(v) {
   if (v === undefined) return null;
@@ -77,6 +84,10 @@ CREATE INDEX IF NOT EXISTS ix_slh_loc ON spare_part_location_history(location_id
 CREATE INDEX IF NOT EXISTS ix_ssh_part ON spare_part_sale_history(part_id);
 CREATE INDEX IF NOT EXISTS ix_ssh_rims ON spare_part_sale_history(rims_id);
 CREATE INDEX IF NOT EXISTS ix_ssh_date ON spare_part_sale_history(created_date);
+CREATE INDEX IF NOT EXISTS ix_ssh_st_date ON spare_part_sale_history(status, created_date);
+CREATE INDEX IF NOT EXISTS ix_sp_veh3 ON spare_part(vehicle_id, status, active);
+CREATE INDEX IF NOT EXISTS ix_sp_locmod ON spare_part(location_id, status, modified_date);
+CREATE INDEX IF NOT EXISTS ix_sp_price ON spare_part(status, active, price);
 CREATE INDEX IF NOT EXISTS ix_req_status ON req(status, created_date);
 CREATE INDEX IF NOT EXISTS ix_req_part ON req(part_id);
 CREATE INDEX IF NOT EXISTS ix_req_parent ON req(parent_id);

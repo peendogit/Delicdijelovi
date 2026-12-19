@@ -14,6 +14,7 @@ import './routes/vehicles.js';
 import './routes/rims.js';
 import './routes/tires.js';
 import './routes/prices.js';
+import { resetLookups } from './routes/lookups.js';
 import './routes/whs.js';
 import './routes/req.js';
 import './routes/users.js';
@@ -107,7 +108,8 @@ const server = http.createServer(async (req, res) => {
     const ctx = { req, res, params: match.params, query, body: body || {}, user, url };
     const out = await match.route.handler(ctx);
     if (res.writableEnded || res.headersSent) return;
-    send(res, 200, out ?? { ok: true }, ctx.headers || {}, req);
+    if (req.method !== 'GET') resetLookups();
+    send(res, ctx.status || 200, out ?? { ok: true }, ctx.headers || {}, req);
   } catch (e) {
     const status = e.status || 500;
     if (status >= 500) console.error(new Date().toISOString(), req.method, req.url, e);

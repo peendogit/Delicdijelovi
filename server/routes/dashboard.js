@@ -7,6 +7,9 @@ import { assetLabel } from '../whsutil.js';
 
 const IMG = `(SELECT a.id FROM lib_attachment a WHERE a.object_id=p.id AND a.active=1 ORDER BY a.main_picture DESC LIMIT 1) image_id`;
 
+// Teški brojevi (cijela baza) se računaju najviše jednom u minuti
+const memo = new Map();
+const cached = (key, ms, fn) => { const c = memo.get(key); if (c && Date.now() - c.t < ms) return c.v; const v = fn(); memo.set(key, { t: Date.now(), v }); return v; };
 app.get('/api/dashboard', ctx => {
   const u = ctx.user; const out = { widgets: [] };
   if (can(u, 'ROLE_SP_R', 'ROLE_SP')) {
@@ -43,14 +46,14 @@ app.get('/api/dashboard', ctx => {
     req_new: get("SELECT count(*) n FROM req WHERE active=1 AND status='NEW'").n,
     req_urgent: get("SELECT count(*) n FROM req WHERE active=1 AND status IN ('NEW','PREPARED') AND urgent=1").n,
     quotes: get(`SELECT count(*) n FROM app_part_quote WHERE created_date >= ${day}`).n,
-    no_price: get("SELECT count(*) n FROM spare_part WHERE active=1 AND status='UNSOLD' AND (price IS NULL OR price=0)").n,
+    no_price: cached('no_price', 300000, () => get("SELECT count(*) n FROM spare_part WHERE active=1 AND status='UNSOLD' AND (price IS NULL OR price=0)").n),
   };
-  out.counts = {
+  out.counts = cached('counts', 60000, () => ({
     parts: get("SELECT count(*) n FROM spare_part WHERE active=1 AND status='UNSOLD'").n,
     vehicles: get('SELECT count(*) n FROM vehicle WHERE active=1').n,
     rims: get("SELECT count(*) n FROM rims WHERE active=1 AND status='UNSOLD'").n,
     req: get("SELECT count(*) n FROM req WHERE active=1 AND status IN ('NEW','PREPARED')").n,
-  };
+  }));
   return out;
 });
 

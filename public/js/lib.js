@@ -65,9 +65,14 @@ export const PUT = (url, b = {}) => api('PUT', url, b);
 export const DEL = url => api('DELETE', url);
 export const qs = o => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== '' && v != null && v !== false)).toString();
 
+// Šifarnici: odmah iz memorije telefona (brzo otvaranje), a u pozadini se osvježe sa servera
+let lkFresh = null;
 export async function lookups(force) {
-  if (!state.lookups || force) state.lookups = await GET('/api/lookups');
-  return state.lookups;
+  if (force) { state.lookups = await GET('/api/lookups'); try { localStorage.setItem('lk', JSON.stringify(state.lookups)); } catch {} return state.lookups; }
+  if (state.lookups) return state.lookups;
+  if (!lkFresh) lkFresh = GET('/api/lookups').then(l => { state.lookups = l; try { localStorage.setItem('lk', JSON.stringify(l)); } catch {} return l; });
+  try { const c = JSON.parse(localStorage.getItem('lk') || 'null'); if (c && c.types) { state.lookups = c; lkFresh.catch(() => {}); return c; } } catch {}
+  return lkFresh;
 }
 export async function models(makeId) {
   if (!makeId) return [];

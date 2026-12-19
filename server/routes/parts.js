@@ -89,8 +89,8 @@ app.get('/api/parts', ctx => {
       l.code_extended location_code, v.internal_code vehicle_code,
       (SELECT q.amount FROM app_part_quote q WHERE q.part_id=p.id ORDER BY q.created_date DESC LIMIT 1) quote_amount,
       (SELECT a.id FROM lib_attachment a WHERE a.object_id=p.id AND a.active=1 ORDER BY a.main_picture DESC, a.created_date LIMIT 1) image_id
-    FROM spare_part p LEFT JOIN whs_ast l ON l.id=p.location_id LEFT JOIN vehicle v ON v.id=p.vehicle_id
-    WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`, ...params, limit, offset);
+    FROM (SELECT p.rowid rid FROM spare_part p WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?) pg JOIN spare_part p ON p.rowid=pg.rid LEFT JOIN whs_ast l ON l.id=p.location_id LEFT JOIN vehicle v ON v.id=p.vehicle_id
+    ORDER BY ${order}`, ...params, limit, offset);
   return { total, rows };
 });
 

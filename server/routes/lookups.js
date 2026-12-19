@@ -1,10 +1,23 @@
+import { createHash } from 'node:crypto';
 import { app } from '../router.js';
 import { all, get } from '../db.js';
 import { modelLabel, configStr, configBool } from '../util.js';
 import { assetLabel } from '../whsutil.js';
 
 // Sve šifarnike u jednom pozivu (keširano u pregledaču)
+let lkCache = null;
+export const resetLookups = () => { lkCache = null; };
 app.get('/api/lookups', ctx => {
+  if (!lkCache || Date.now() - lkCache.t > 60000) {
+    const body = JSON.stringify(buildLookups());
+    lkCache = { t: Date.now(), body, tag: '"' + createHash('sha1').update(body).digest('base64').slice(0, 20) + '"' };
+  }
+  ctx.headers = { ETag: lkCache.tag, 'Cache-Control': 'private, no-cache' };
+  if (ctx.req?.headers['if-none-match'] === lkCache.tag) { ctx.status = 304; return ''; }
+  ctx.headers['Content-Type'] = 'application/json; charset=utf-8';
+  return lkCache.body;
+});
+function buildLookups() {
   const makes = all('SELECT id, name, icon, active FROM car_make ORDER BY name');
   const groups = all('SELECT id, title, catalog_number_required, share_engine_data, share_engine_code, share_gearbox_data, active FROM spare_part_group WHERE deleted_date IS NULL ORDER BY title');
   const types = all(`SELECT id, title, group_id, catalog_number_required, engine_number_visible, part_set_visible, sides, share_engine_data, share_engine_code,
@@ -25,7 +38,7 @@ app.get('/api/lookups', ctx => {
     default_location: (() => { const id = configStr('WAREHOUSE_DEFAULT_ASSET'); return id ? { id, label: assetLabel(id) } : null; })(),
     return_location: (() => { const id = configStr('WAREHOUSE_RETURN_ASSET'); return id ? { id, label: assetLabel(id) } : null; })(),
   };
-});
+}
 
 app.get('/api/models', ctx => {
   const rows = all(`SELECT id, name, generation_name, restyling, restyling_second, make_id, date_from, date_to, active FROM car_model WHERE make_id=? ${ctx.query.all ? '' : 'AND active=1'}
