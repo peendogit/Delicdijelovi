@@ -358,3 +358,28 @@ details.more[open] > summary::after { content: '−'; }
 @media (max-width: 600px) { .dtile { padding: 10px 12px; } .dtile b { font-size: 18px; } .today-h { margin-bottom: 6px; } }
 .dtiles.skel .dtile { background: var(--soft); border-color: var(--line2); min-height: 74px; }
 .dtiles.skel .dtile:first-child { background: #e9ebec; }
+
+/* Pretraga dijelova kao na webshopu (početna i Katalog dijelova): 4 glavna polja, ispod „Detaljna pretraga“ */
+.psf-main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; }
+.psf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 12px; padding: 4px 14px 14px; }
+.psf-adv { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--rs); background: var(--soft); }
+.psf-adv > summary, .psf-panel > summary { cursor: pointer; font-weight: 600; color: var(--ink); list-style: none; display: flex; align-items: center; gap: 8px; }
+.psf-adv > summary { padding: 11px 14px; font-size: 14.5px; }
+.psf-adv > summary::-webkit-details-marker, .psf-panel > summary::-webkit-details-marker { display: none; }
+.psf-adv > summary::before { content: '▸'; color: var(--tag2); } .psf-adv[open] > summary::before { content: '▾'; }
+.psf-adv em, .psf-panel em { font-style: normal; font-size: 12px; font-weight: 600; background: var(--tag); color: var(--ink); border-radius: 999px; padding: 1px 8px; }
+.psf-sub { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; color: var(--mu); padding: 6px 14px 0; border-top: 1px solid var(--line); margin-top: 2px; }
+.psf-actions { display: flex; align-items: center; gap: 18px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line2); }
+.psf-actions .primary { min-width: 120px; justify-content: center; }
+.psf-reset { color: var(--mu); font-size: 14px; }
+.psf-panel { background: #fff; border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 14px; }
+.psf-panel > summary { padding: 13px 16px; font-size: 15px; }
+.psf-panel > summary::after { content: '▾'; margin-left: auto; color: var(--mu2); } .psf-panel[open] > summary::after { content: '▴'; }
+.psf-panel > .psf { padding: 0 16px 16px; }
+.psf-note { padding: 10px 14px; border-bottom: 1px solid var(--line2); font-size: 14px; color: var(--ink2); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.psf-note.warn { background: var(--tagl); }
+.psf-note .chip small { color: var(--mu); font-weight: 400; }
+.resbar .badge { display: inline-flex; align-items: center; gap: 4px; }
+.resbar .badge .x { border: 0; background: none; min-height: 0; padding: 0 2px; font-size: 15px; line-height: 1; color: inherit; opacity: .7; }
+@media (max-width: 999px) { .psf-main { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .psf-grid { grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 10px 12px; } .psf-panel > .psf { padding: 0 12px 12px; } .psf-main { gap: 8px; } }

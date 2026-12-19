@@ -172,6 +172,42 @@ export function combo(name, value, items, attrs = {}) {
   return wrap;
 }
 
+// Polje s prijedlozima dok se kuca (kao na webshopu): lista ispod polja, strelice gore/dolje, Enter uzima označeni, Escape zatvara.
+// source(tekst) → [{ v, label?, sub? }]; opts.first: prvi prijedlog je odmah označen (Enter ga uzme); opts.onPick(stavka); opts.onInput()
+export function acInput(name, value, source, opts = {}) {
+  const inp = h('input', { name, value: value ?? '', placeholder: opts.placeholder || '', autocomplete: 'off', spellcheck: 'false', 'data-skip': '1',
+    ...(opts.upper ? { autocapitalize: 'characters', style: { textTransform: 'uppercase' } } : {}), ...(opts.attrs || {}) });
+  const box = h('div.combo-list');
+  let items = [], idx = -1, t, seq = 0;
+  const mark = i => { idx = i; [...box.children].forEach((x, k) => x.classList.toggle('act', k === idx)); box.children[idx]?.scrollIntoView({ block: 'nearest' }); };
+  const close = () => { box.style.display = 'none'; idx = -1; };
+  const pick = it => { inp.value = it.label ?? it.v; close(); opts.onPick?.(it); };
+  const show = async () => {
+    const q = inp.value.trim(), my = ++seq;
+    if (q.length < (opts.min ?? 1)) { items = []; close(); return; }
+    const r = await Promise.resolve(source(q)).catch(() => []);
+    if (my !== seq) return;
+    items = r || [];
+    clear(box, items.map(it => h('div.combo-item', { onmousedown: e => { e.preventDefault(); pick(it); } }, it.label ?? it.v, it.sub ? h('small', it.sub) : null)));
+    box.style.display = items.length && document.activeElement === inp ? 'block' : 'none';
+    idx = -1; if (opts.first && items.length) mark(0);
+  };
+  inp.addEventListener('input', () => { opts.onInput?.(); clearTimeout(t); t = setTimeout(show, opts.delay ?? 150); });
+  inp.addEventListener('focus', () => { if (inp.value.trim() && opts.focusShow !== false) show(); });
+  inp.addEventListener('blur', () => setTimeout(close, 150));
+  inp.addEventListener('keydown', e => {
+    const open = box.style.display === 'block' && items.length;
+    if (!open) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); mark(Math.min(idx + 1, items.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); mark(Math.max(idx - 1, 0)); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'Enter' && idx >= 0) { e.preventDefault(); pick(items[idx]); }
+  });
+  const wrap = h('div.combo', inp, box);
+  wrap.input = inp;
+  return wrap;
+}
+
 // Unos lokacije po kodu (P123) sa prijedlozima
 export function locationInput(name = 'location_code', attrs = {}) {
   const inp = h('input', { name, placeholder: attrs.placeholder || 'npr. P123', autocomplete: 'off', style: { textTransform: 'uppercase' } });

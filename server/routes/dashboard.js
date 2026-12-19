@@ -4,6 +4,7 @@ import { get, all } from '../db.js';
 import { can } from '../auth.js';
 import { configStr } from '../util.js';
 import { assetLabel } from '../whsutil.js';
+import { katOne, katFromQ, CAT_EQ } from '../partsearch.js';
 
 const IMG = `(SELECT a.id FROM lib_attachment a WHERE a.object_id=p.id AND a.active=1 ORDER BY a.main_picture DESC LIMIT 1) image_id`;
 
@@ -77,8 +78,11 @@ app.get('/api/search', ctx => {
   for (const a of all(`SELECT a.id, a.code_extended FROM whs_ast a JOIN whs_ast_type t ON t.id=a.ast_type_id WHERE upper(a.code_extended)=? AND a.active=1 LIMIT 5`, U))
     res.push({ kind: 'asset', id: a.id, label: `Lokacija ${a.code_extended}`, sub: assetLabel(a.id) });
   if (can(ctx.user, 'ROLE_SP_R', 'ROLE_SP')) {
+    // kataloški broj = tačno taj broj (kao na webshopu): 7P5941591A ne nudi 7P5941591AD/AH/AJ
+    const n = katOne(q) || katFromQ(q);
     const l = '%' + q + '%';
-    for (const x of all(`SELECT id, internal_code, title FROM spare_part WHERE active=1 AND status='UNSOLD' AND (catalog_number LIKE ? OR title LIKE ?) ORDER BY created_date DESC LIMIT 8`, l.replace(/\s/g, ''), l))
+    for (const x of n ? all(`SELECT id, internal_code, title FROM spare_part WHERE active=1 AND status='UNSOLD' AND (${CAT_EQ}) ORDER BY created_date DESC LIMIT 8`, n, n)
+      : all(`SELECT id, internal_code, title FROM spare_part WHERE active=1 AND status='UNSOLD' AND title LIKE ? ORDER BY created_date DESC LIMIT 8`, l))
       if (!res.find(y => y.id === x.id)) res.push({ kind: 'part', id: x.id, label: `${x.internal_code} · ${x.title}` });
   }
   return res;

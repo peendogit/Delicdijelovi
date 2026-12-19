@@ -12,7 +12,7 @@ Na Node.js 22.13+ ne treba nikakav paket. Na Node.js 20 pokreni jednom `npm inst
 | Modul | Šta radi |
 |---|---|
 | **Početna** | brojke, zadnji uneseni / prodati / vraćeni dijelovi, aktivni nalozi, sadržaj polica P1 i P599 |
-| **Dijelovi** | pretraga i filteri (marka, model, vrsta, grupa, strana, gorivo, lokacija, cijena, slike, OLX, datum, radnik), unos (sa vozila-donora, automatsko preuzimanje motora/mjenjača po pravilima vrste, kompleti i pod-dijelovi, „Sačuvaj + sljedeći”), izmjena, slike (kamera), premještanje, prodaja, povrat, kopija, etiketa sa barkodom, tekst oglasa, istorija lokacija/prodaje/naloga |
+| **Dijelovi** | pretraga kao na webshopu: Kataloški broj (TAČNO taj broj, spojen; kad ga nema — slični brojevi), Tip dijela i Model kucanjem s prijedlozima, Interna šifra, Detaljna pretraga (marka, karoserija, pogon, strana prema tipu, gorivo, kubikaža, kW, kod motora/mjenjača/boje, mjenjač, brzine) + polja programa (status, godište, lokacija, cijena, slike, OLX, datum, radnik); provjera `tools/test-pretraga.mjs`, unos (sa vozila-donora, automatsko preuzimanje motora/mjenjača po pravilima vrste, kompleti i pod-dijelovi, „Sačuvaj + sljedeći”), izmjena, slike (kamera), premještanje, prodaja, povrat, kopija, etiketa sa barkodom, tekst oglasa, istorija lokacija/prodaje/naloga |
 | **Nalozi** | nalog magacinu (hitno / za slanje / napomena, više dijelova u jednom nalogu), Novi → U realizaciji → Zatvoren (dio ide na P599), opciono prodaja pri zatvaranju; prodaja dijela sama zatvara nalog |
 | **Vozila (donori)** | unos/izmjena, slike, YouTube, felne na vozilu, svi dijelovi sa vozila, zarada po vozilu, prodaja cijelog vozila |
 | **Gume** | unos kao u starom programu (dimenzija, sezona, jedna/par/komplet, gazni sloj, proizvođač, DOT, vozilo, lokacija, napomena) + cijena; filteri, slike, premještanje, prodaja, povrat, etiketa. Šifre G1, G2… (globalna pretraga ih nalazi) |
@@ -36,7 +36,7 @@ Na Node.js 22.13+ ne treba nikakav paket. Na Node.js 20 pokreni jednom `npm inst
 | **Korisnici** | korisnici, lozinke, profili i prava (ista prava kao stari program: ROLE_SP_*, ROLE_VEH_*, ROLE_REQ_* …) |
 | **Administracija** | vrste dijelova (strane, pod-dijelovi, pravila), grupe, marke, modeli, šifarnici felni, tipovi lokacija, podešavanja (opisi oglasa…), pozadinski zadaci, OLX |
 
-Globalna pretraga gore: šifra dijela (9N32), felne (F189), vozila (440), broj naloga, lokacija (P123), kataloški broj. Dugme 📷 skenira barkod etikete kamerom telefona (Chrome na Androidu).
+Globalna pretraga gore: šifra dijela (9N32), felne (F189), vozila (440), broj naloga, lokacija (P123), kataloški broj (tačno taj broj). Dugme 📷 skenira barkod etikete kamerom telefona (Chrome na Androidu).
 
 Ostalo: zvuk i vibracija kad stigne novi nalog (ekran Nalozi), brza izmjena cijene (✏️ pored cijene), automatska dnevna rezervna kopija baze (Administracija → Rezervne kopije), zaštita od pogađanja lozinke, kompresija podataka za brži rad na mobilnim podacima.
 

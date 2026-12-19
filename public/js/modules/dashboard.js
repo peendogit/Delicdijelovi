@@ -1,5 +1,5 @@
-import { h, clear, route, GET, img, fmtDT, fmtMoney, go, reqBadge, can, badge, lookups, models, combo, input, select, field, qs, E, toast, ccm } from '../lib.js';
-import { typeItems, makeItems, modelItems } from './parts.js';
+import { h, clear, route, GET, img, fmtDT, fmtMoney, go, reqBadge, can, badge, qs, E, ccm } from '../lib.js';
+import { partSearchForm } from './parts.js';
 
 route('/', async () => {
   // Stranica se prikaže odmah (pretraga), a brojke i spiskovi se dopune čim stignu
@@ -24,44 +24,10 @@ route('/', async () => {
         h('div.bd', h('div.t', r.title), h('div.s', h('span.code', r.internal_code), r.user_name ? h('span', r.user_name) : null, h('span', fmtDT(r.d)))),
         h('div.rt', r.price ? h('span.price', fmtMoney(r.price)) : null))) : h('div.empty', 'Prazno')));
   });
-  // Pretraga kao na webshopu: kataloški broj, tip dijela, model, interna šifra + detaljna pretraga
-  const L = await lookups();
-  const catI = input('catalog', '', { placeholder: 'npr. 5G1941005A', 'aria-label': 'Kataloški broj' });
-  const typeC = combo('type_id', '', typeItems(L), { placeholder: 'npr. far, alternator' });
-  const makeC = combo('make_id', '', makeItems(L), { placeholder: 'Marka' });
-  const modelC = combo('model_id', '', [], { placeholder: 'Model' });
-  makeC.addEventListener('change', async () => modelC.setItems(makeC.value ? modelItems(await models(makeC.value)) : []));
-  const codeI = input('code', '', { placeholder: 'npr. 9N32', 'aria-label': 'Interna šifra', style: { textTransform: 'uppercase' } });
-  const det = {
-    side: select('side', '', E.side, { placeholder: 'Sve' }), fuel_type: select('fuel_type', '', E.fuel, { placeholder: 'Sve' }),
-    gearbox_type: select('gearbox_type', '', E.gearbox, { placeholder: 'Sve' }), drive_train: select('drive_train', '', E.drive, { placeholder: 'Sve' }),
-    vehicle_type: select('vehicle_type', '', E.body, { placeholder: 'Sve' }), year: input('year', '', { type: 'number', inputmode: 'numeric', placeholder: 'npr. 2010' }),
-    status: select('status', 'UNSOLD', { UNSOLD: 'Na stanju', SOLD: 'Prodati', ALL: 'Svi' }, { empty: false }),
-  };
-  const search = async e => {
-    e?.preventDefault();
-    const code = codeI.value.trim().toUpperCase();
-    if (code) {
-      const r = await GET('/api/search?q=' + encodeURIComponent(code)).catch(() => []);
-      const hit = r.find(x => x.kind === 'part') || r.find(x => x.kind === 'rims') || r.find(x => x.kind === 'tire');
-      if (hit) return go({ part: '/dijelovi/', rims: '/felne/', tire: '/gume/' }[hit.kind] + hit.id);
-      return toast('Šifra ' + code + ' ne postoji', 'err');
-    }
-    const q = { catalog: catI.value.trim(), type_id: typeC.value, make_id: makeC.value, model_id: modelC.value };
-    for (const [k, el] of Object.entries(det)) q[k] = el.value;
-    if (q.status === 'UNSOLD') delete q.status;
-    go('/dijelovi?' + qs(q));
-  };
-  const reset = () => { catI.value = ''; codeI.value = ''; typeC.value = ''; makeC.value = ''; modelC.setItems([]); for (const el of Object.values(det)) el.value = el.name === 'status' ? 'UNSOLD' : ''; };
+  // Pretraga kao na webshopu (ista forma kao na ekranu Katalog dijelova)
   const countEl = h('div.muted', ' ');
-  const form = h('form.card.hsearch', { onsubmit: search },
-    h('div.hs-top', h('h1', 'Katalog dijelova'), countEl),
-    h('div.hs-grid', field('Kataloški broj', catI), field('Tip dijela', typeC), h('label.field', h('span', 'Model'), h('div.hs-mm', makeC, modelC)), field('Interna šifra', codeI)),
-    h('details.hs-more', h('summary', 'Detaljna pretraga'),
-      h('div.hs-grid', field('Strana', det.side), field('Gorivo', det.fuel_type), field('Mjenjač', det.gearbox_type), field('Pogon', det.drive_train),
-        field('Karoserija', det.vehicle_type), field('Godište', det.year), field('Status', det.status))),
-    h('div.row', { style: { marginTop: '14px' } }, h('button.primary', { type: 'submit' }, 'Traži'), h('button', { type: 'button', onclick: reset }, 'Poništi sve')));
-  for (const el of [catI, codeI]) el.addEventListener('keydown', e => { if (e.key === 'Enter') search(e); });
+  const form = await partSearchForm({}, { title: 'Katalog dijelova', count: countEl, onSubmit: v => go('/dijelovi?' + qs(v)) });
+  form.classList.add('card', 'hsearch');
 
   // Vozila za dijelove (traka kao na webshopu)
   const vBox = h('div.vstrip');

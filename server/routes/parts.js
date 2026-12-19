@@ -5,6 +5,7 @@ import { uuid, now, bad, notFound, pick, newPartCode, modelLabelById, configBool
 import { assetLabel, resolveLocation, defaultLocation, returnLocation, moveItem } from '../whsutil.js';
 import { plannedPrice, partQuotes } from './prices.js';
 import { olxOnSold } from '../olx.js';
+import { searchWhere, catSimilar } from '../partsearch.js';
 
 export const PART_FIELDS = ['catalog_number', 'catalog_number_manufacturer', 'catalog_number_damaged', 'type_id', 'make_id', 'model_id', 'model_year',
   'gearbox_code', 'gearbox_type', 'gearbox_speed', 'engine_code', 'vehicle_id', 'fuel_type', 'cylinder_capacity', 'power', 'mileage', 'chassis_number',
@@ -47,15 +48,9 @@ function listWhere(q) {
   const p = [];
   const status = q.status || 'UNSOLD';
   if (status !== 'ALL') { w.push('p.status=?'); p.push(status); }
-  if (q.q) {
-    for (const word of String(q.q).trim().split(/\s+/).slice(0, 8)) {
-      w.push(`(p.title LIKE ? OR p.catalog_number LIKE ? OR p.catalog_number_manufacturer LIKE ? OR p.internal_code=? OR p.engine_code LIKE ? OR p.note LIKE ? OR p.chassis_number LIKE ?)`);
-      const l = '%' + word + '%';
-      p.push(l, l.replace(/[\s.-]/g, ''), l, word.toUpperCase(), l, l, l);
-    }
-  }
+  const info = {};
+  searchWhere(q, w, p, info); // kataloški broj, Pretraga, tip i model kucanjem, detaljna polja — kao na webshopu
   if (q.code) { w.push('p.internal_code=?'); p.push(String(q.code).trim().toUpperCase()); }
-  if (q.catalog) { w.push("(replace(replace(upper(p.catalog_number),' ',''),'-','') LIKE ? OR upper(p.catalog_number_manufacturer) LIKE ?)"); const c = '%' + String(q.catalog).toUpperCase().replace(/[\s-]/g, '') + '%'; p.push(c, c); }
   for (const k of ['make_id', 'model_id', 'type_id', 'vehicle_id', 'side', 'fuel_type', 'gearbox_type', 'drive_train', 'vehicle_type', 'created_by_id']) {
     if (q[k]) { w.push(`p.${k}=?`); p.push(q[k]); }
   }
@@ -72,13 +67,13 @@ function listWhere(q) {
   if (q.date_from) { w.push('p.created_date >= ?'); p.push(q.date_from); }
   if (q.date_to) { w.push('p.created_date < date(?, \'+1 day\')'); p.push(q.date_to); }
   if (q.year) { w.push('p.model_year=?'); p.push(Number(q.year)); }
-  return { where: w.join(' AND '), params: p };
+  return { where: w.join(' AND '), params: p, info };
 }
 
 app.get('/api/parts', ctx => {
   need(ctx.user, 'ROLE_SP_R', 'ROLE_SP', 'ROLE_WHS_CLERK');
   const q = ctx.query;
-  const { where, params } = listWhere(q);
+  const { where, params, info } = listWhere(q);
   const limit = Math.min(Number(q.limit) || 50, 500);
   const offset = Number(q.offset) || 0;
   const sorts = { new: 'p.created_date DESC', old: 'p.created_date ASC', price_desc: 'p.price DESC', price_asc: 'p.price ASC', title: 'p.title ASC', mod: 'p.modified_date DESC' };
@@ -91,7 +86,20 @@ app.get('/api/parts', ctx => {
       (SELECT a.id FROM lib_attachment a WHERE a.object_id=p.id AND a.active=1 ORDER BY a.main_picture DESC, a.created_date LIMIT 1) image_id
     FROM (SELECT p.rowid rid FROM spare_part p WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?) pg JOIN spare_part p ON p.rowid=pg.rid LEFT JOIN whs_ast l ON l.id=p.location_id LEFT JOIN vehicle v ON v.id=p.vehicle_id
     ORDER BY ${order}`, ...params, limit, offset);
-  return { total, rows };
+  const out = { total, rows };
+  if (info.cat) out.catalog = info.cat;
+  if (q.model_id) out.model_label = modelLabelById(q.model_id);
+  if (info.note) out.note = info.note;
+  // kataloški broj: tačno taj nemamo → slični brojevi koji njime počinju (kao na webshopu)
+  if (!total && info.cat) out.similar = catSimilar(info.cat, q.status || 'UNSOLD');
+  // „Tražite možda“: srodni tipovi (Špula volana uz Volan) koji postoje za isti izbor, s brojem komada
+  if (info.rel?.length && !offset) {
+    out.related = info.rel.slice(0, 12).map(id => {
+      const r = listWhere({ ...q, tip: '', type_id: id });
+      return { id, n: get(`SELECT count(*) n FROM spare_part p WHERE ${r.where}`, ...r.params).n };
+    }).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 6);
+  }
+  return out;
 });
 
 // Brojevi dijelova po vrsti za trenutni filter (stablo grupa kao u katalogu) — ignoriše izabranu vrstu/grupu
