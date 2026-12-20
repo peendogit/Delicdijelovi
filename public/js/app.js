@@ -118,7 +118,7 @@ function buildShell() {
     if (e.key === 'Enter') { e.preventDefault(); if (results.length === 1) openRes(results[0]); else { res.style.display = 'none'; go('/dijelovi?q=' + encodeURIComponent(sInp.value.trim())); sInp.value = ''; } }
   });
   sInp.addEventListener('blur', () => setTimeout(() => (res.style.display = 'none'), 150));
-  const burger = h('button.burger', { 'aria-label': 'Meni', onclick: () => side.classList.toggle('open'), html: IC.menu });
+  const burger = h('button.burger', { 'aria-label': 'Meni', onclick: () => toggleMenu(), html: IC.menu });
   const scanBtn = canScan() ? h('button.burger', { style: { display: 'block' }, title: 'Skeniraj', 'aria-label': 'Skeniraj', html: IC.scan, onclick: async () => {
     const c = await scanBarcode(); if (!c) return;
     const r = await GET('/api/search?q=' + encodeURIComponent(c));
@@ -127,10 +127,33 @@ function buildShell() {
   const top = h('header.top', burger, h('a.logo', { href: '#/' }, h('b', 'D'), 'Delić'), h('div.srch', sInp, res), scanBtn,
     h('span.me', { 'data-ini': (state.user.full_name || '?').split(' ').map(w => w[0]).slice(0, 2).join(''), onclick: () => go('/profil') }, state.user.full_name));
   clear(app, top, h('div.layout', side, main), bnav);
-  side.addEventListener('click', e => { if (e.target.closest('a')) side.classList.remove('open'); });
+  side.addEventListener('click', e => {
+    const a = e.target.closest('a'); if (!a) return;
+    const href = a.getAttribute('href');
+    if (menuEntry && href && href !== '#' && !e.defaultPrevented) { e.preventDefault(); closeMenu(href); } else closeMenu();
+  });
   shell = { side, bnav, main };
   renderNav();
 }
+// Meni (telefon): otvaranje dodaje korak u istoriju, pa dugme Nazad zatvara meni umjesto da ide na prethodni ekran
+let menuEntry = false, menuGo = null;
+function openMenu() {
+  if (!shell || shell.side.classList.contains('open')) return;
+  shell.side.classList.add('open');
+  history.pushState({ menu: 1 }, ''); menuEntry = true;
+}
+// zatvori meni; href = ekran na koji se ide (poslije uklanjanja koraka menija iz istorije)
+function closeMenu(href) {
+  if (!shell) return;
+  shell.side.classList.remove('open');
+  if (menuEntry) { menuEntry = false; menuGo = href || null; history.back(); }
+  else if (href) location.hash = href;
+}
+function toggleMenu() { if (shell?.side.classList.contains('open')) closeMenu(); else openMenu(); }
+window.addEventListener('popstate', () => {
+  if (menuEntry) { menuEntry = false; shell?.side.classList.remove('open'); } // Nazad dok je meni otvoren
+  if (menuGo) { const g = menuGo; menuGo = null; location.hash = g; }
+});
 // Prečice na tastaturi: / pretraga, n novi dio, v novo vozilo, Esc zatvara meni
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || !shell) return;
@@ -139,7 +162,7 @@ document.addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); document.querySelector('.top .srch input')?.focus(); }
   else if (e.key === 'n' && can('ROLE_SP_C')) go('/dijelovi/novi');
   else if (e.key === 'v' && can('ROLE_VEH_C')) go('/vozila/novo');
-  else if (e.key === 'Escape') shell.side.classList.remove('open');
+  else if (e.key === 'Escape') closeMenu();
 });
 function renderNav() {
   const path = '/' + ((location.hash.slice(2) || '').split(/[/?]/)[0] || '');
@@ -148,7 +171,7 @@ function renderNav() {
     !isStandalone() ? h('a', { href: '#', onclick: e => { e.preventDefault(); installApp(); } }, ic('install'), 'Instaliraj aplikaciju') : null,
     h('div.sep'), h('a', { href: '#', onclick: async e => { e.preventDefault(); await POST('/api/auth/logout'); state.user = null; loginView(); } }, ic('logout'), 'Odjava'));
   clear(shell.bnav, BNAV.map(p => NAV.find(n => n[0] === p)).filter(n => n && n[3]()).map(n => h('a' + (n[0] === path ? '.act' : ''), { href: '#' + n[0] }, ic(n[0]), n[2].split(' ')[0])),
-    h('a', { href: '#', onclick: e => { e.preventDefault(); shell.side.classList.toggle('open'); } }, ic('menu'), 'Meni'));
+    h('a', { href: '#', onclick: e => { e.preventDefault(); toggleMenu(); } }, ic('menu'), 'Meni'));
 }
 
 async function render(opts = {}) {
