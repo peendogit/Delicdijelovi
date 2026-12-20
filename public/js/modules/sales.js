@@ -35,7 +35,7 @@ function customerFields() {
   return el;
 }
 
-// items: [{kind:'part'|'rims', id, code, title, price}]
+// items: [{kind:'part'|'rims'|'tire', id, code, title, price}]
 export async function saleDialog(items, opts = {}) {
   items = items.map(i => ({ ...i }));
   const list = h('div');
@@ -144,7 +144,7 @@ route('/prodaja/:id', async ({ id }) => {
       d.shipment ? h('div.card', h('h2', 'Slanje'), h('div', badge(...SHIP[d.shipment.status]), ' ', d.shipment.cod_status && COD[d.shipment.cod_status] ? badge(...COD[d.shipment.cod_status]) : ''),
         h('p', `${d.shipment.courier || ''} ${d.shipment.tracking || 'bez broja pošiljke'}`), d.shipment.cod_amount ? h('p', 'Pouzeće: ', h('b', fmtMoney(d.shipment.cod_amount))) : null, h('a', { href: '#/posiljke' }, 'Sve pošiljke →')) : h('div')),
     h('div.card.p0', h('table.tbl', h('thead', h('tr', h('th', 'Šifra'), h('th', 'Naziv'), h('th', 'Kat. broj'), h('th.n', 'Cijena'), h('th', ''))),
-      h('tbody', d.items.map(i => h('tr.click', { onclick: () => go(i.part_id ? '/dijelovi/' + i.part_id : '/felne/' + i.rims_id) }, h('td', h('span.code', i.code)), h('td', i.title), h('td', i.catalog_number || ''), h('td.n', fmtMoney(i.price)),
+      h('tbody', d.items.map(i => h('tr.click', { onclick: () => go(i.part_id ? '/dijelovi/' + i.part_id : i.tire_id ? '/gume/' + i.tire_id : '/felne/' + i.rims_id) }, h('td', h('span.code', i.code)), h('td', i.title), h('td', i.catalog_number || ''), h('td.n', fmtMoney(i.price)),
         h('td', i.returned ? badge('vraćeno ' + fmtDate(i.returned), 'red') : '')))))));
 });
 

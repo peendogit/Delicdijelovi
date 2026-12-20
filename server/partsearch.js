@@ -10,6 +10,7 @@ import { db, get, all } from './db.js';
 import { need } from './auth.js';
 import { modelLabel } from './util.js';
 import { fold, resolve, correct, makeVocab } from './smart.js';
+import { ftsWord } from './partfts.js';
 
 // spojen kataloški broj u SQL-u (isti izraz kao u indeksu, da upit ide preko indeksa)
 const NC = c => `upper(replace(replace(replace(replace(${c},' ',''),'-',''),'.',''),'/',''))`;
@@ -130,8 +131,11 @@ export function searchWhere(q, w, p, info) {
     for (const word of words) {
       // kratak broj („golf 8“, „a 4“) samo kao cijela riječ u nazivu, a ne početak kataloškog broja ili šifre
       if (/^\d{1,2}$/.test(word) && words.length > 1) { w.push("(' '||replace(replace(p.title,'(',' '),')',' ')||' ') LIKE ?"); p.push('% ' + word + ' %'); continue; }
+      const cw = normCat(word) || word, m = ftsWord(word, cw);
+      // brzo: indeks riječi (FTS5) — isti rezultat kao LIKE ispod
+      if (m) { w.push('p.rowid IN (SELECT rowid FROM app_sp_fts WHERE app_sp_fts MATCH ? UNION SELECT rowid FROM spare_part WHERE internal_code=?)'); p.push(m, word.toUpperCase()); continue; }
+      const l = like(word), lc = like(cw);
       w.push(`(p.title LIKE ? ESCAPE '\\' OR ${CAT1} LIKE ? ESCAPE '\\' OR ${CAT2} LIKE ? ESCAPE '\\' OR p.internal_code=? OR p.engine_code LIKE ? ESCAPE '\\' OR p.note LIKE ? ESCAPE '\\' OR p.chassis_number LIKE ? ESCAPE '\\')`);
-      const l = like(word), lc = like(normCat(word) || word);
       p.push(l, lc, lc, word.toUpperCase(), l, l, l);
     }
   }

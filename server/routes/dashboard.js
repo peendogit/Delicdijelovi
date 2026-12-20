@@ -5,6 +5,7 @@ import { can } from '../auth.js';
 import { configStr } from '../util.js';
 import { assetLabel } from '../whsutil.js';
 import { katOne, katFromQ, CAT_EQ } from '../partsearch.js';
+import { SALES } from './tires.js';
 
 const IMG = `(SELECT a.id FROM lib_attachment a WHERE a.object_id=p.id AND a.active=1 ORDER BY a.main_picture DESC LIMIT 1) image_id`;
 
@@ -38,12 +39,12 @@ app.get('/api/dashboard', ctx => {
   }
   // Danas (od ponoći)
   const day = "date('now','localtime')";
-  const sold = get(`SELECT count(*) n, coalesce(sum(the_price),0) s FROM spare_part_sale_history WHERE status='SOLD' AND created_date >= ${day}`);
-  const soldY = get(`SELECT coalesce(sum(the_price),0) s FROM spare_part_sale_history WHERE status='SOLD' AND created_date >= date('now','localtime','-1 day') AND created_date < ${day}`);
+  const sold = get(`SELECT count(*) n, coalesce(sum(the_price),0) s FROM ${SALES} WHERE status='SOLD' AND created_date >= ${day}`); // i felne i gume
+  const soldY = get(`SELECT coalesce(sum(the_price),0) s FROM ${SALES} WHERE status='SOLD' AND created_date >= date('now','localtime','-1 day') AND created_date < ${day}`);
   out.today = {
     sold_n: sold.n, sold_sum: sold.s, sold_yesterday: soldY.s,
     entered: get(`SELECT count(*) n FROM spare_part WHERE active=1 AND created_date >= ${day}`).n,
-    returned: get(`SELECT count(*) n FROM spare_part_sale_history WHERE status='UNSOLD' AND created_date >= ${day}`).n,
+    returned: get(`SELECT count(*) n FROM ${SALES} WHERE status='UNSOLD' AND created_date >= ${day}`).n,
     req_new: get("SELECT count(*) n FROM req WHERE active=1 AND status='NEW'").n,
     req_urgent: get("SELECT count(*) n FROM req WHERE active=1 AND status IN ('NEW','PREPARED') AND urgent=1").n,
     quotes: get(`SELECT count(*) n FROM app_part_quote WHERE created_date >= ${day}`).n,

@@ -15,9 +15,14 @@ CREATE INDEX IF NOT EXISTS ix_tire_st ON app_tire(active, status, created_date);
 CREATE INDEX IF NOT EXISTS ix_tire_code ON app_tire(internal_code);
 CREATE TABLE IF NOT EXISTS app_tire_history (id INTEGER PRIMARY KEY AUTOINCREMENT, tire_id TEXT, action TEXT, location_id TEXT, price REAL, note TEXT, created_by_id TEXT, created_date TEXT);
 CREATE INDEX IF NOT EXISTS ix_tire_h ON app_tire_history(tire_id);
+CREATE INDEX IF NOT EXISTS ix_tire_h_date ON app_tire_history(action, created_date);
 CREATE TABLE IF NOT EXISTS app_tire_number (id INTEGER PRIMARY KEY, increment INTEGER);
 INSERT OR IGNORE INTO app_tire_number (id, increment) VALUES (1, 0);
 `);
+
+// Sve prodaje i povrati (dijelovi, felne i gume) za analitiku i „Danas“: iste kolone kao spare_part_sale_history
+export const SALES = `(SELECT created_date, created_by_id, status, the_price, part_id, rims_id, NULL tire_id FROM spare_part_sale_history
+  UNION ALL SELECT created_date, created_by_id, CASE action WHEN 'SOLD' THEN 'SOLD' ELSE 'UNSOLD' END, coalesce(price,0), NULL, NULL, tire_id FROM app_tire_history WHERE action IN ('SOLD','RETURN'))`;
 
 const FIELDS = ['width', 'profile', 'diameter', 'season', 'kind', 'tread_depth', 'manufacturer', 'dot', 'vehicle_id', 'price', 'currency_id', 'note'];
 export const SEASONS = { SUMMER: 'Ljetne', WINTER: 'Zimske', ALL: 'Cjelogodišnje', OTHER: 'Ostalo' };
@@ -135,19 +140,22 @@ app.post('/api/tires/:id/move', ctx => {
   return { ...r, location_label: r.location_label };
 });
 
-app.post('/api/tires/:id/sell', ctx => {
-  need(ctx.user, 'ROLE_SP_SALE', 'ROLE_RIMS_U');
-  const it = get('SELECT * FROM app_tire WHERE id=? AND active=1', ctx.params.id);
+// prodaja gume (i iz otpremnice): vraća id zapisa u istoriji
+export function sellTire(id, body, user) {
+  const it = get('SELECT * FROM app_tire WHERE id=? AND active=1', id);
   if (!it) throw notFound('Guma ne postoji');
   if (it.status === 'SOLD') throw bad('Već je prodato');
-  const price = ctx.body.price === '' || ctx.body.price == null ? (it.price || 0) : Number(ctx.body.price);
+  const price = body.price === '' || body.price == null ? (it.price || 0) : Number(body.price);
   const t = now();
-  tx(() => {
-    if (it.location_id) insert('app_tire_history', { tire_id: it.id, action: 'OUT', location_id: it.location_id, created_by_id: ctx.user.id, created_date: t });
-    insert('app_tire_history', { tire_id: it.id, action: 'SOLD', price, note: ctx.body.note || null, created_by_id: ctx.user.id, created_date: t });
-    run("UPDATE app_tire SET status='SOLD', sold_price=?, sold_date=?, sold_by_id=?, location_id=NULL, modified_by_id=?, modified_date=? WHERE id=?", price, t, ctx.user.id, ctx.user.id, t, it.id);
-  });
-  return detail(it.id);
+  if (it.location_id) insert('app_tire_history', { tire_id: it.id, action: 'OUT', location_id: it.location_id, created_by_id: user.id, created_date: t });
+  const hid = insert('app_tire_history', { tire_id: it.id, action: 'SOLD', price, note: body.note || null, created_by_id: user.id, created_date: t }).lastInsertRowid;
+  run("UPDATE app_tire SET status='SOLD', sold_price=?, sold_date=?, sold_by_id=?, location_id=NULL, modified_by_id=?, modified_date=? WHERE id=?", price, t, user.id, user.id, t, it.id);
+  return Number(hid);
+}
+app.post('/api/tires/:id/sell', ctx => {
+  need(ctx.user, 'ROLE_SP_SALE', 'ROLE_RIMS_U');
+  tx(() => sellTire(ctx.params.id, ctx.body, ctx.user));
+  return detail(ctx.params.id);
 });
 
 app.post('/api/tires/:id/return', ctx => {

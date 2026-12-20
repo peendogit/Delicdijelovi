@@ -54,6 +54,7 @@ const C = part({ type: tAlt, cat: '0124425059', model: G6, label: 'VW Golf 6', c
 const V = part({ type: tVolan, model: G7b, label: 'VW Golf 7 (17-20)' });
 const SP = part({ type: tSpula });
 const BR = part({ type: tBranik, model: PB, label: 'VW Passat' });
+d.prepare("UPDATE spare_part SET note='Oštećen nosač, ĐON' WHERE id=?").run(B); // indeks riječi se ažurira sam (okidač)
 d.close();
 
 // 2) program s granom
@@ -80,6 +81,16 @@ r = await P({ q: '0 124 425 059' });
 ok('Pretraga: „0 124 425 059“ nalazi 0124425059', same(r, [C]));
 r = await P({ q: 'far golf' });
 ok('Pretraga: obične riječi i dalje rade', r.total === 4, String(r.total));
+r = await P({ q: 'ostecen' });
+ok('Pretraga riječima bez kvačica: „ostecen“ nalazi „Oštećen“ u napomeni', same(r, [B]), String(r.total));
+r = await P({ q: 'OŠTEĆEN nosac' });
+ok('Pretraga riječima: velika/mala slova i kvačice svejedno, više riječi', same(r, [B]));
+r = await P({ q: 'djon' });
+ok('Pretraga riječima: đ = dj', same(r, [B]));
+r = await P({ q: '941 005' });
+ok('Pretraga riječima: dio kataloškog broja (spojen)', same(r, [B]));
+r = await P({ q: 'cayc' });
+ok('Pretraga riječima: kod motora', same(r, [B, C]));
 r = await P({ q: 'T001' });
 ok('Pretraga: interna šifra', same(r, [A]));
 r = await P({ tip: 'volan' });
@@ -136,6 +147,13 @@ await stop(p);
   db.exec('BEGIN'); for (let i = 0; i < 20000; i++) fill.run('f' + i, 'F' + i, i % 3 ? null : 'M' + i); db.exec('COMMIT'); db.exec('ANALYZE');
   const plan = db.prepare("EXPLAIN QUERY PLAN SELECT count(*) FROM spare_part p WHERE p.active=1 AND (upper(replace(replace(replace(replace(catalog_number,' ',''),'-',''),'.',''),'/',''))=? OR upper(replace(replace(replace(replace(catalog_number_manufacturer,' ',''),'-',''),'.',''),'/',''))=?)").all('X', 'X').map(x => x.detail).join(' | ');
   ok('upit za kat. broj ide preko indeksa', plan.includes('ix_sp_cat_norm') && plan.includes('ix_sp_cat2_norm'), plan);
+  // indeks riječi prati izmjene i brisanje dijelova
+  const fts = w => db.prepare('SELECT count(*) n FROM app_sp_fts WHERE app_sp_fts MATCH ?').get('"' + w + '"').n;
+  db.prepare("UPDATE spare_part SET note='kvrgavi tekst' WHERE id=?").run(V);
+  ok('indeks riječi: izmjena napomene se vidi odmah', fts('kvrgavi') === 1);
+  db.prepare('DELETE FROM spare_part WHERE id=?').run(V);
+  ok('indeks riječi: obrisan dio nestaje iz indeksa', fts('kvrgavi') === 0);
+  ok('indeks riječi: isti broj redova kao dijelova', db.prepare('SELECT count(*) n FROM app_sp_fts').get().n === db.prepare('SELECT count(*) n FROM spare_part').get().n);
   db.close(); }
 for (const [s, name, info] of results) console.log(s, name, info ? '— ' + info : '');
 const fail = results.filter(x => x[0] === 'FAIL').length;

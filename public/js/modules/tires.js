@@ -51,16 +51,17 @@ route('/gume/:id', async ({ id }, query) => {
   const act = async fn => { if (await fn()) refresh(); };
   const dims = `${t.width}/${t.profile} R${t.diameter}`;
   const ACT = { IN: 'Stavljena na', OUT: 'Skinuta sa', SOLD: 'Prodata', RETURN: 'Vraćena' };
-  const sellDlg = () => {
-    const price = input('price', t.price ?? '', { type: 'number', step: '0.01', inputmode: 'decimal' });
-    const note = textarea('note', '', { placeholder: 'Kupac, način plaćanja…' });
-    return modal('Prodaja gume ' + t.internal_code, [h('p.muted', dims + ' · ' + t.season_label + ' · ' + t.kind_label), field('Cijena (KM)', price), field('Napomena', note)], [{ label: 'Odustani' },
-      { label: 'Prodaj', primary: true, onClick: async () => { await POST(`/api/tires/${id}/sell`, { price: price.value, note: note.value }); toast('Prodato'); } }]);
+  // prodaja ide preko otpremnice (kupac, plaćanje, slanje) — kao dijelovi i felne
+  const sellDlg = async () => {
+    const { saleDialog } = await import('./sales.js');
+    return saleDialog([{ kind: 'tire', id, code: t.internal_code, title: [dims, t.season_label, t.kind_label, t.manufacturer].filter(Boolean).join(' · '), price: t.price ?? '' }]);
   };
-  const returnDlg = () => {
+  const returnDlg = async () => {
     const price = input('price', t.sold_price ?? '', { type: 'number', step: '0.01' });
     const loc = locationInput(); const note = textarea('note', '', { placeholder: 'Razlog povrata' });
-    return modal('Povrat gume ' + t.internal_code, [field('Vraćeni iznos (KM)', price), field('Lokacija (prazno = pult/povrat)', loc), note], [{ label: 'Odustani' },
+    const { warrantyInfo } = await import('./sales.js');
+    const war = await warrantyInfo('tire', id);
+    return modal('Povrat gume ' + t.internal_code, [war, field('Vraćeni iznos (KM)', price), field('Lokacija (prazno = pult/povrat)', loc), note], [{ label: 'Odustani' },
       { label: 'Vrati na stanje', primary: true, onClick: async () => { await POST(`/api/tires/${id}/return`, { price: price.value, note: note.value, location_code: loc.querySelector('input').value || undefined }); toast('Vraćeno na stanje'); } }]);
   };
   const moveDlg = () => {

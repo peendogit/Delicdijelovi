@@ -22,8 +22,9 @@ Svi moduli su opisani u README.md. Sve izmjene upisuj i ovdje (STANJE.md).
 - Izgled: svijetao, bijel, minimalan; font Barlow (lokalno u /public/fonts); šifra dijela = žuta etiketa. Bez emotikona u interfejsu.
 - Cijene koje program sam izračuna (prijedlozi) zaokružiti NAVIŠE na 5 KM.
 - Kataloški brojevi se porede spojeni (bez razmaka/crtica), tačno taj broj.
-- Prije push-a: `node --check` na izmijenjenim fajlovima, `node --no-warnings tools/test-pretraga.mjs <repo> <tmpdir>` i `node --no-warnings tools/test-shop-id.mjs <repo> <repo> <tmpdir>`, pogledati ekran na računaru i telefonu. Povećati `CACHE` u public/sw.js kad se mijenja izgled/JS.
+- Prije push-a: `node --check` na izmijenjenim fajlovima, `node --no-warnings tools/test-pretraga.mjs <repo> <tmpdir>`, `node --no-warnings tools/test-shop-id.mjs <repo> <repo> <tmpdir>` i `node --no-warnings tools/test-gume.mjs <repo> <tmpdir>`, pogledati ekran na računaru i telefonu. Povećati `CACHE` u public/sw.js kad se mijenja izgled/JS.
 - Nove tabele programa idu kao `app_*` (da uvoz starog backupa ostane isti).
+- Nino je 20.12.2026. rekao: Claude pusha direktno na main, bez Codexovog pregleda (grana codex/saradnja-claude se ne spaja).
 
 ## Urađeno (18.–20.12.2026)
 - Novi svijetli izgled, meni po grupama (Prodaja, Magacin, Alati, Podešavanja), ikonice.
@@ -36,10 +37,14 @@ Svi moduli su opisani u README.md. Sve izmjene upisuj i ovdje (STANJE.md).
 - Brzina: spiskovi računaju slike samo za prikazane redove, indeksi, početna se prikazuje odmah, šifarnici keširani (telefon + server, ETag), umanjene slike se prave jednom, kataloški broj uvijek preko indeksa, brojanje pretrage riječima do 2000+.
 - Prečice: `/` pretraga, `n` novi dio, `v` novo vozilo.
 
+## Urađeno 20.12.2026.
+- Brza pretraga riječima (FTS5, `server/partfts.js`): tabela `app_sp_fts` (trigram) za naziv, oba kataloška broja (spojeno), kod motora, napomenu i šasiju; okidači je drže ažurnom; pri pokretanju se provjeri da odgovara dijelovima i po potrebi napravi ponovo (~1 s na 100.000 dijelova). Na 100.000 probnih dijelova: rijetke riječi ~100 ms → ispod 1 ms, brojanje ~100 ms → 2–25 ms. Rezultati isti kao ranije, plus: ne pazi na kvačice i velika/mala slova (sajba = ŠAJBA, đ = dj). Riječi kraće od 3 znaka i dalje idu preko LIKE. Ako server nema FTS5, sve radi kao prije.
+- Gume u prodaji: dugme „Prodaj” na gumi otvara isti prozor kao dio (kupac, plaćanje, brza pošta) i pravi otpremnicu; gume mogu biti na otpremnici s dijelovima (`app_doc_item.tire_id`, `sale_id = 'tire:<id istorije>'`). Povrat gume pokazuje garanciju, otpremnica pokazuje da je guma vraćena.
+- Gume u Analitici i „Danas”: promet, prodato, povrati, po danima, po radnicima, prosjek, cjenovni razredi, dan×sat uključuju gume (`SALES` u tires.js); nova kartica „Prodatih guma” (komada, promet, na stanju) i „GUME” u najprodavanijim vrstama. Provjera: `tools/test-gume.mjs`.
+
 ## Otvoreno / ideje
 - Na pravoj bazi ~99.000 dijelova „na stanju bez cijene” — provjeriti da li su cijene u starom programu u drugoj tabeli/koloni i nisu prešle pri uvozu.
-- Pretraga slobodnim riječima traje ~0,1–0,15 s (prolazi kroz sve dijelove); rješenje: FTS5 indeks za tekst.
 - Cjenovnik vozila je po vrsti dijela, ne po strani (lijevi/desni far ista cijena) — dodati ako Nino traži.
-- Prodaja guma još ne ulazi u Analitiku i otpremnice.
+- Pretraga gore (globalna) i Nalozi još traže naziv preko LIKE — mogu na isti FTS ako zatreba.
 - Kad se pređe sa SPM: OLX objave i slanje stanja u delicauto shop (sada radi stari program).
 - Ugasiti QUICK_ADMIN prije rada sa radnicima.

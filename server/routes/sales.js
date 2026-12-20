@@ -5,6 +5,7 @@ import { need, can } from '../auth.js';
 import { uuid, now, today, bad, notFound, configStr, setConfig } from '../util.js';
 import { sellItem } from './parts.js';
 import { rimsTitle } from './rims.js';
+import { sellTire, tireTitle, KINDS } from './tires.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS app_customer (id TEXT PRIMARY KEY, name TEXT, phone TEXT, phone_norm TEXT, city TEXT, address TEXT, note TEXT, created_date TEXT, created_by_id TEXT, active INTEGER DEFAULT 1);
@@ -21,6 +22,9 @@ CREATE TABLE IF NOT EXISTS app_shipment (id TEXT PRIMARY KEY, doc_id TEXT, custo
   status TEXT DEFAULT 'PREP', cod_status TEXT, created_date TEXT, created_by_id TEXT, sent_date TEXT, delivered_date TEXT, paid_date TEXT, note TEXT);
 CREATE INDEX IF NOT EXISTS ix_ship_status ON app_shipment(status, cod_status);
 `);
+// gume na otpremnici (sale_id = 'tire:' + id zapisa u istoriji gume)
+try { db.exec('ALTER TABLE app_doc_item ADD COLUMN tire_id TEXT'); } catch {}
+db.exec('CREATE INDEX IF NOT EXISTS ix_doci_tire ON app_doc_item(tire_id)');
 // podaci firme za otpremnicu (mogu se mijenjati u Administracija → Podešavanja)
 for (const [k, v] of [['COMPANY_NAME', 'Auto otpad Delić'], ['COMPANY_ADDRESS', 'Pavlovića put 13, Bijeljina'], ['COMPANY_PHONE', '066 027 888'], ['WARRANTY_DAYS', '7']])
   if (configStr(k) == null) setConfig(k, 'string_value', v, LICENCE);
@@ -85,24 +89,32 @@ app.post('/api/sales', ctx => {
     const number = (get('SELECT max(number) m FROM app_doc WHERE year=?', year).m || 0) + 1;
     let total = 0; const rows = [];
     for (const it of items) {
-      const kind = it.kind === 'rims' ? 'rims' : 'part';
-      const sid = sellItem(kind, it.id, { price: it.price, note: [b.note, cust?.name].filter(Boolean).join(' · ') || null }, ctx.user);
-      const s = get('SELECT the_price FROM spare_part_sale_history WHERE id=?', sid);
-      let code, title, cat;
+      const kind = it.kind === 'rims' ? 'rims' : it.kind === 'tire' ? 'tire' : 'part';
+      const note = [b.note, cust?.name].filter(Boolean).join(' · ') || null;
+      let code, title, cat, sid, price;
+      if (kind === 'tire') {
+        const hid = sellTire(it.id, { price: it.price, note }, ctx.user);
+        price = get('SELECT price FROM app_tire_history WHERE id=?', hid).price || 0; sid = 'tire:' + hid;
+        const g = get('SELECT * FROM app_tire WHERE id=?', it.id);
+        code = g.internal_code; title = 'Guma ' + tireTitle(g) + (KINDS[g.kind] && g.kind !== 'ONE' ? ' · ' + KINDS[g.kind].toLowerCase() : '');
+      } else {
+        sid = sellItem(kind, it.id, { price: it.price, note }, ctx.user);
+        price = get('SELECT the_price FROM spare_part_sale_history WHERE id=?', sid).the_price;
+      }
       if (kind === 'rims') {
         const r = get(`SELECT r.internal_code, rt.title type_title, rd.title diameter_title, rw.title width_title, rp.bolt_number||'x'||rp.bolt_distance pattern_title, r.offSet FROM rims r
           LEFT JOIN rims_type rt ON rt.id=r.type_id LEFT JOIN rims_diameter rd ON rd.id=r.diameter_id LEFT JOIN rims_width rw ON rw.id=r.width_id LEFT JOIN rims_bolt_pattern rp ON rp.id=r.pattern_id WHERE r.id=?`, it.id);
         code = r.internal_code; title = rimsTitle(r);
-      } else { const p = get('SELECT internal_code, title, catalog_number FROM spare_part WHERE id=?', it.id); code = p.internal_code; title = p.title; cat = p.catalog_number; }
-      insert('app_doc_item', { doc_id: docId, sale_id: sid, part_id: kind === 'part' ? it.id : null, rims_id: kind === 'rims' ? it.id : null, code, title, catalog_number: cat || null, price: s.the_price });
-      total += s.the_price; rows.push(code);
+      } else if (kind === 'part') { const p = get('SELECT internal_code, title, catalog_number FROM spare_part WHERE id=?', it.id); code = p.internal_code; title = p.title; cat = p.catalog_number; }
+      insert('app_doc_item', { doc_id: docId, sale_id: sid, part_id: kind === 'part' ? it.id : null, rims_id: kind === 'rims' ? it.id : null, tire_id: kind === 'tire' ? it.id : null, code, title, catalog_number: cat || null, price });
+      total += price; rows.push(code);
     }
     insert('app_doc', { id: docId, year, number, created_date: t, created_by_id: ctx.user.id, customer_id: cust?.id || null, customer_name: cust?.name || b.customer?.name || null,
       customer_phone: cust?.phone || b.customer?.phone || null, payment, total, note: b.note || null, status: 'OK' });
     // ako je ovaj kupac ranije tražio ovaj dio — zapis "Tražili" se zatvara
     if (cust?.phone_norm) {
       const tail = cust.phone_norm.slice(-6);
-      for (const it of items) run(`UPDATE app_demand SET status='DONE', closed_date=?, closed_by_id=?, matched_part_id=? WHERE status IN ('OPEN','NOTIFIED') AND replace(replace(replace(phone,' ',''),'-',''),'/','') LIKE ?
+      for (const it of items) if (it.kind !== 'rims' && it.kind !== 'tire') run(`UPDATE app_demand SET status='DONE', closed_date=?, closed_by_id=?, matched_part_id=? WHERE status IN ('OPEN','NOTIFIED') AND replace(replace(replace(phone,' ',''),'-',''),'/','') LIKE ?
         AND (matched_part_id=? OR catalog_number IS NOT NULL AND upper(replace(replace(catalog_number,' ',''),'-','')) = (SELECT upper(replace(replace(catalog_number,' ',''),'-','')) FROM spare_part WHERE id=?)
           OR type_id IS NOT NULL AND type_id=(SELECT type_id FROM spare_part WHERE id=?) AND model_id=(SELECT model_id FROM spare_part WHERE id=?))`, t, ctx.user.id, it.id, '%' + tail, it.id, it.id, it.id, it.id);
     }
@@ -121,6 +133,7 @@ function docDetail(id) {
   if (!d) throw notFound('Dokument ne postoji');
   d.items = all('SELECT * FROM app_doc_item WHERE doc_id=? ORDER BY id', id);
   for (const i of d.items) {
+    if (i.tire_id) { i.returned = get("SELECT created_date FROM app_tire_history WHERE tire_id=? AND action='RETURN' AND created_date >= ? ORDER BY created_date LIMIT 1", i.tire_id, d.created_date)?.created_date || null; continue; }
     const ret = get(`SELECT created_date FROM spare_part_sale_history WHERE ${i.part_id ? 'part_id' : 'rims_id'}=? AND status='UNSOLD' AND created_date > ? ORDER BY created_date LIMIT 1`, i.part_id || i.rims_id, d.created_date);
     i.returned = ret?.created_date || null;
   }
@@ -148,7 +161,9 @@ app.get('/api/docs', ctx => {
 app.get('/api/sales/last/:kind/:id', ctx => {
   need(ctx.user, 'ROLE_SP_R', 'ROLE_SP', ...SALE);
   const col = ctx.params.kind === 'rims' ? 'rims_id' : 'part_id';
-  const s = get(`SELECT * FROM spare_part_sale_history WHERE ${col}=? AND status='SOLD' ORDER BY created_date DESC LIMIT 1`, ctx.params.id);
+  const s = ctx.params.kind === 'tire'
+    ? get("SELECT 'tire:' || id id, price the_price, created_date FROM app_tire_history WHERE tire_id=? AND action='SOLD' ORDER BY created_date DESC, id DESC LIMIT 1", ctx.params.id)
+    : get(`SELECT * FROM spare_part_sale_history WHERE ${col}=? AND status='SOLD' ORDER BY created_date DESC LIMIT 1`, ctx.params.id);
   if (!s) return { sale: null };
   const item = get(`SELECT * FROM app_doc_item WHERE sale_id=?`, s.id);
   const doc = item ? get('SELECT id, number, year, customer_name, customer_phone FROM app_doc WHERE id=?', item.doc_id) : null;
