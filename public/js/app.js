@@ -126,7 +126,7 @@ function buildShell() {
   } }) : null;
   const top = h('header.top', burger, h('a.logo', { href: '#/' }, h('b', 'D'), 'Delić'), h('div.srch', sInp, res), scanBtn,
     h('span.me', { 'data-ini': (state.user.full_name || '?').split(' ').map(w => w[0]).slice(0, 2).join(''), onclick: () => go('/profil') }, state.user.full_name));
-  clear(app, top, h('div.layout', side, main), bnav);
+  clear(app, top, h('div.layout', side, h('div.side-bg', { onclick: () => closeMenu() }), main), bnav);
   side.addEventListener('click', e => {
     const a = e.target.closest('a'); if (!a) return;
     const href = a.getAttribute('href');
