@@ -1,6 +1,6 @@
 # STANJE — delicdijelovi (pročitaj prvo)
 
-Ažurirano: 20.12.2026.
+Ažurirano: 25.12.2026.
 
 ## Šta je ovo
 Ninov vlastiti program za otpad (zamjena za stari SPM na dijelovi.delicauto.com koji je napravio drugi programer).
@@ -42,6 +42,10 @@ Svi moduli su opisani u README.md. Sve izmjene upisuj i ovdje (STANJE.md).
 - Gume u prodaji: dugme „Prodaj” na gumi otvara isti prozor kao dio (kupac, plaćanje, brza pošta) i pravi otpremnicu; gume mogu biti na otpremnici s dijelovima (`app_doc_item.tire_id`, `sale_id = 'tire:<id istorije>'`). Povrat gume pokazuje garanciju, otpremnica pokazuje da je guma vraćena.
 - Gume u Analitici i „Danas”: promet, prodato, povrati, po danima, po radnicima, prosjek, cjenovni razredi, dan×sat uključuju gume (`SALES` u tires.js); nova kartica „Prodatih guma” (komada, promet, na stanju) i „GUME” u najprodavanijim vrstama. Provjera: `tools/test-gume.mjs`.
 - Meni na telefonu: dugme Nazad (Android) zatvara otvoren meni umjesto da ide na prethodni ekran; izbor stavke u meniju ne ostavlja meni u istoriji (Nazad vodi na ekran prije). `openMenu/closeMenu` u public/js/app.js. Dodir bilo gdje pored menija (zatamnjeni dio, `.side-bg`) zatvara meni.
+
+## Urađeno 25.12.2026.
+- `/shop-api/parts` (i `/shop-api/parts/:id`): uz svaki dio `vehicleId` (= `vehicle.id`, stalan) i `donor` (marka, model, godište, kod motora, gorivo, kW, km, mjenjač, glavna slika) za karticu „Vozila za dijelove“ na bazadijelova.com. Dio bez vozila ili obrisano vozilo: oba `null`. Šasija, napomena i nabavna cijena se ne šalju. Slike vozila skupno po stranici.
+- Slika vozila traži punu javnu adresu: u `.env` upisati `APP_PUBLIC_URL=https://delicdijelovi.duckdns.org`; bez toga `image` = null. Potrebno tek kad Baza pređe na ovaj program: sada stanje čita iz webshopa (`delicauto-shop`, `lib/bazafeed.js`), gdje su ista polja dodana. ID vozila je tamo druga vrijednost (`v-<šifra>`), pa će Baza pri prelasku napraviti vozila ponovo.
 
 ## Otvoreno / ideje
 - Na pravoj bazi ~99.000 dijelova „na stanju bez cijene” — provjeriti da li su cijene u starom programu u drugoj tabeli/koloni i nisu prešle pri uvozu.

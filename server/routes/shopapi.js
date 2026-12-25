@@ -1,5 +1,6 @@
 // API za webshop (delicauto-shop) — isti ugovor kao shop-api.cjs koji webshop već koristi:
 //   GET /shop-api/health, /shop-api/parts?after=&limit=, /shop-api/parts/:id, /shop-api/changes?since=
+//   Svaki dio nosi i vehicleId + donor (konkretno vozilo s kojeg je skinut); bez vozila su oba null.
 //   POST /shop-api/reserve {partId, qty, orderRef}, /shop-api/release {orderRef}
 // Ključ: SHOP_API_KEY u .env ovog programa = APP_API_KEY u .env webshopa.
 // ID dijela za webshop = prvih 12 hex znakova UUID-a kao broj (isto kao webshop-ov uvoz iz backupa → ništa se ne pomjera).
@@ -49,9 +50,11 @@ const L = {
 };
 const nowSec = () => Math.floor(Date.now() / 1000);
 const SEL = `SELECT p.*, m.num, t.title type_title, g.title group_title, mk.name make_name, mo.name mo_name, mo.generation_name, mo.restyling, mo.restyling_second, mo.date_from, mo.date_to,
+  v.id v_id, vmk.name v_make, vmo.name v_model, vmo.generation_name v_gen, v.model_year v_year, v.engine_code v_engine, v.fuel_type v_fuel, v.power v_power, v.mileage v_mileage, v.gearbox_type v_gearbox,
   (SELECT coalesce(sum(r.qty),0) FROM app_shop_reservations r WHERE r.part_id=p.id AND r.expires_at > ?) reserved
   FROM app_shop_id m CROSS JOIN spare_part p ON p.id=m.part_id LEFT JOIN spare_part_type t ON t.id=p.type_id LEFT JOIN spare_part_group g ON g.id=t.group_id
-  LEFT JOIN car_make mk ON mk.id=p.make_id LEFT JOIN car_model mo ON mo.id=p.model_id`;
+  LEFT JOIN car_make mk ON mk.id=p.make_id LEFT JOIN car_model mo ON mo.id=p.model_id
+  LEFT JOIN vehicle v ON v.id=p.vehicle_id AND coalesce(v.active,1)=1 LEFT JOIN car_make vmk ON vmk.id=v.make_id LEFT JOIN car_model vmo ON vmo.id=v.model_id`;
 const yy = d => (d ? String(d).slice(2, 4) : '');
 // slike za više dijelova odjednom (umjesto upita po dijelu)
 function imagesFor(ids) {
@@ -64,7 +67,27 @@ function imagesFor(ids) {
   }
   return m;
 }
-function shape(p, imgMap) {
+// glavna slika za više vozila odjednom (vozilo → id slike)
+const VIMG = "ORDER BY main_picture DESC, created_date";
+function vehImagesFor(ids) {
+  const m = new Map();
+  for (let i = 0; i < ids.length; i += 400) {
+    const chunk = ids.slice(i, i + 400);
+    for (const a of all(`SELECT object_id, id FROM lib_attachment WHERE object_id IN (${chunk.map(() => '?').join(',')}) AND active=1 ${VIMG}`, ...chunk)) if (!m.has(a.object_id)) m.set(a.object_id, a.id);
+  }
+  return m;
+}
+// Konkretno vozilo s kojeg je dio (za bazadijelova). ID = vehicle.id (UUID, stalan). Bez šasije, napomene, nabavne cijene i vlasnika.
+// Slika mora biti puna javna adresa: APP_PUBLIC_URL u .env (npr. https://delicdijelovi.duckdns.org); bez nje image = null.
+const pos = v => (Number(v) > 0 ? Number(v) : null);
+function donorOf(p, vimgs) {
+  if (!p.v_id) return null;
+  const base = String(process.env.APP_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  const im = /^https?:\/\//i.test(base) ? (vimgs ? vimgs.get(p.v_id) : get(`SELECT id FROM lib_attachment WHERE object_id=? AND active=1 ${VIMG} LIMIT 1`, p.v_id)?.id) : null;
+  return { make: p.v_make || null, model: [p.v_model, p.v_gen].filter(Boolean).join(' ') || null, year: pos(p.v_year), engineCode: p.v_engine || null,
+    fuel: L.fuel[p.v_fuel] || null, power: pos(p.v_power), mileage: pos(p.v_mileage), gearbox: L.gearbox[p.v_gearbox] || null, image: im ? `${base}/img/${im}.jpg` : null };
+}
+function shape(p, imgMap, vimgs) {
   const inStock = p.active === 1 && p.status === 'UNSOLD';
   const available = inStock && !(p.reserved > 0);
   const model = p.mo_name ? [p.mo_name, p.generation_name].filter(Boolean).join(' ') : null;
@@ -78,6 +101,7 @@ function shape(p, imgMap) {
     engineCode: p.engine_code || null, gearboxCode: p.gearbox_code || null, gearbox: L.gearbox[p.gearbox_type] || null,
     gears: p.gearbox_speed ? String(p.gearbox_speed) : null, body: L.body[p.vehicle_type] || p.vehicle_type || null, drive: L.drive[p.drive_train] || null,
     note: p.note ? String(p.note).trim() : null, price: p.price > 0 ? Math.round(p.price * 100) / 100 : null, images,
+    vehicleId: p.v_id || null, donor: donorOf(p, vimgs),
   };
 }
 
@@ -104,7 +128,8 @@ app.get('/shop-api/parts', ctx => {
   if (!after) ensureMap(); // prije prve stranice izvoza: dopuni šifre koje okidač nije mogao dodijeliti
   const rows = all(`${SEL} WHERE m.num > ? AND p.active=1 AND p.status='UNSOLD' ORDER BY m.num LIMIT ?`, nowSec(), after, limit);
   const imgs = imagesFor(rows.map(r => r.id));
-  return { items: rows.map(r => shape(r, imgs)).filter(p => p.available), next: rows.length === limit ? rows[rows.length - 1].num : null };
+  const vimgs = vehImagesFor([...new Set(rows.map(r => r.v_id).filter(Boolean))]);
+  return { items: rows.map(r => shape(r, imgs, vimgs)).filter(p => p.available), next: rows.length === limit ? rows[rows.length - 1].num : null };
 }, P);
 
 app.get('/shop-api/parts/:id', ctx => {

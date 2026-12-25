@@ -8,7 +8,7 @@ const [MAIN, NEW, parent] = process.argv.slice(2);
 import path from 'node:path';
 const TMP = fs.mkdtempSync(path.resolve(parent, 'shop-test-'));
 const DB = TMP + '/test.db', PORT = 3997, KEY = 'testkey';
-const env = { ...process.env, DB_PATH: DB, PORT: String(PORT), SHOP_API_KEY: KEY, SESSION_SECRET: 'x', SCHEDULER: '0', QUICK_ADMIN: 'tester', UPLOADS_DIR: TMP + '/up', BACKUP_DIR: TMP + '/bk', TZ: 'Europe/Sarajevo' };
+const env = { ...process.env, DB_PATH: DB, PORT: String(PORT), SHOP_API_KEY: KEY, APP_PUBLIC_URL: 'https://program.test/', SESSION_SECRET: 'x', SCHEDULER: '0', QUICK_ADMIN: 'tester', UPLOADS_DIR: TMP + '/up', BACKUP_DIR: TMP + '/bk', TZ: 'Europe/Sarajevo' };
 const results = []; const ok = (name, cond, info = '') => { results.push([cond ? 'OK ' : 'FAIL', name, info]); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Probni server je dostupan samo na lokalnom računaru.
@@ -84,7 +84,24 @@ ok('povrat B je u /changes', chR.ids.includes(stableId(B)));
 ok('poslije povrata bez duplikata', new Set(afterRet).size === afterRet.length);
 // ugovor: oblik odgovora ostaje isti
 const one = first.items[0];
-ok('ugovor: polja dijela ista', JSON.stringify(Object.keys(one)) === JSON.stringify(['id','available','qty','internal','type','group','make','model','vehicle','catalog','side','fuel','displacement','power','engineCode','gearboxCode','gearbox','gears','body','drive','note','price','images']));
+ok('ugovor: polja dijela ista', JSON.stringify(Object.keys(one)) === JSON.stringify(['id','available','qty','internal','type','group','make','model','vehicle','catalog','side','fuel','displacement','power','engineCode','gearboxCode','gearbox','gears','body','drive','note','price','images','vehicleId','donor']));
+// konkretno vozilo uz dio (25. 12.): dva vozila istog modela, dva dijela s prvog, jedan s drugog, jedan bez veze
+{ const d = new DatabaseSync(DB); const iv = d.prepare("INSERT INTO vehicle(id, internal_code, make_id, model_id, model_year, mileage, chassis_number, engine_code, fuel_type, power, gearbox_type, note, price, status, active, licence) VALUES (?,?,?,?,?,?,'TAJNASASIJA','CAYC','DIESEL',77,'MANUAL','tajna napomena',4321,'PARTS',1,'autodelic')");
+  iv.run('veh-1', '901', mo.make_id, mo.model_id, 2010, 185000); iv.run('veh-2', '902', mo.make_id, mo.model_id, 2011, 90000);
+  const ia = d.prepare("INSERT INTO lib_attachment(id, type, object_id, main_picture, active, created_date) VALUES (?, 'VEHICLE', 'veh-1', ?, 1, ?)"); ia.run('sl-a', 0, '2026-01-01'); ia.run('sl-b', 1, '2026-01-02'); d.close();
+  const mk = async v => (await api('POST', '/api/parts', part({ vehicle_id: v }))).id;
+  const v1 = await mk('veh-1'), v1b = await mk('veh-1'), v2 = await mk('veh-2'), v0 = await mk(undefined);
+  const lista = async () => new Map((await api('GET', '/shop-api/parts?after=0&limit=1000', null, true)).items.map(i => [i.id, i]));
+  let m = await lista(); const g = id => m.get(stableId(id));
+  ok('vozilo: dva ista modela odvojena', g(v1).vehicleId === 'veh-1' && g(v1b).vehicleId === 'veh-1' && g(v2).vehicleId === 'veh-2');
+  const dn = g(v1).donor;
+  ok('vozilo: podaci', !!dn.make && !!dn.model && dn.year === 2010 && dn.engineCode === 'CAYC' && dn.fuel === 'Dizel' && dn.power === 77 && dn.mileage === 185000 && dn.gearbox === 'Manuelni', JSON.stringify(dn));
+  ok('vozilo: glavna slika, puna adresa', dn.image === 'https://program.test/img/sl-b.jpg' && g(v2).donor.image === null);
+  ok('vozilo: dio bez vozila = null, null', g(v0).vehicleId === null && g(v0).donor === null);
+  ok('vozilo: bez napomene i nabavne cijene vozila', !JSON.stringify([...m.values()].map(x => x.donor)).match(/TAJNASASIJA|tajna napomena|4321/));
+  ok('vozilo: pojedinačni dio isti kao u spisku', JSON.stringify(await api('GET', `/shop-api/parts/${stableId(v1)}`, null, true)) === JSON.stringify(g(v1)));
+  await api('POST', `/api/parts/${v2}/sell`, { price: 50 }); m = await lista();
+  ok('vozilo: prodat zadnji dio, vozila nema u izvozu', ![...m.values()].some(x => x.vehicleId === 'veh-2')); }
 await stop(p);
 // formula u okidaču = stableId (nasumični i veliki znakovi)
 { const d = new DatabaseSync(':memory:'); d.exec('CREATE TABLE spare_part(id TEXT); CREATE TABLE app_shop_id(num INTEGER PRIMARY KEY, part_id TEXT UNIQUE);');
